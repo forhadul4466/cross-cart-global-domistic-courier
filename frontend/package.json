@@ -1,0 +1,61 @@
+{
+  "name": "crosscart-frontend",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "type-check": "turbo type-check",
+    "clean": "turbo clean",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "dev:admin": "turbo dev --filter=@crosscart/admin-panel",
+    "dev:operations": "turbo dev --filter=@crosscart/operations-panel",
+    "dev:hub": "turbo dev --filter=@crosscart/hub-panel",
+    "dev:finance": "turbo dev --filter=@crosscart/finance-panel",
+    "dev:support": "turbo dev --filter=@crosscart/support-panel",
+    "dev:pickup-shop": "turbo dev --filter=@crosscart/pickup-shop-panel",
+    "dev:rider": "turbo dev --filter=@crosscart/rider-panel",
+    "dev:locker": "turbo dev --filter=@crosscart/locker-panel",
+    "dev:merchant": "turbo dev --filter=@crosscart/merchant-portal",
+    "dev:customer": "turbo dev --filter=@crosscart/customer-portal",
+    "dev:tracking": "turbo dev --filter=@crosscart/tracking-website",
+    "dev:marketing": "turbo dev --filter=@crosscart/marketing-website",
+    "build:admin": "turbo build --filter=@crosscart/admin-panel",
+    "build:locker": "turbo build --filter=@crosscart/locker-panel",
+    "build:merchant": "turbo build --filter=@crosscart/merchant-portal",
+    "build:pickup-shop": "turbo build --filter=@crosscart/pickup-shop-panel",
+    "build:tracking": "turbo build --filter=@crosscart/tracking-website"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@eslint/js": "^8.57.1",
+    "@types/node": "^20.14.0",
+    "@typescript-eslint/eslint-plugin": "^8.72.1",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^13.24.0",
+    "prettier": "^3.2.5",
+    "turbo": "^2.9.16",
+    "typescript": "^5.4.5"
+  },
+  "optionalDependencies": {
+    "@esbuild/linux-x64": "0.21.5",
+    "@rollup/rollup-linux-x64-gnu": "4.60.4"
+  },
+  "packageManager": "npm@10.5.0",
+  "dependencies": {
+    "@heroui/react": "^2.8.10",
+    "framer-motion": "^12.40.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-dropzone": "^15.0.0",
+    "sonner": "^2.0.7"
+  }
+}

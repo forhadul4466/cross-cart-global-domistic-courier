@@ -1,0 +1,35 @@
+# Dependencies & build output — reinstalled/copied inside the image
+node_modules
+dist
+coverage
+
+# Env & secrets — never bake into the image
+.env
+.env.*
+!.env.example
+
+# VCS / tooling
+.git
+.github
+.gitignore
+.vscode
+.idea
+
+# Logs & temp
+*.log
+npm-debug.log*
+tmp
+temp
+uploads
+
+# Frontend is built separately (Vercel); not needed for the API image
+frontend
+
+# Docs & misc
+docs
+*.md
+LICENSE
+docker
+docker-compose*.yml
+vitest*.config.ts
+tests

@@ -1,0 +1,57 @@
+# Generic production image for a Next.js app in the frontend workspace.
+#
+# Build from the `frontend/` directory:
+#   docker build -f Dockerfile.next \
+#     --build-arg APP=merchant-portal \
+#     --build-arg NEXT_PUBLIC_API_URL=https://api.crosscart.com.bd/api/v1 \
+#     -t crosscart-merchant .
+#
+# `APP` is the directory name under apps/ (for example merchant-portal).
+# NEXT_PUBLIC_* values are baked into the client bundle at build time.
+ARG NODE_VERSION=22
+
+FROM node:${NODE_VERSION}-slim AS base
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS deps
+COPY package.json package-lock.json .npmrc ./
+COPY apps ./apps
+COPY packages ./packages
+RUN npm ci --no-audit --no-fund
+
+FROM deps AS builder
+ARG APP
+# Live API by default so a build without explicit build args still ships a
+# working bundle (Next.js bakes NEXT_PUBLIC_* at build time).
+ARG NEXT_PUBLIC_API_URL=https://lccg.onrender.com/api/v1
+ARG NEXT_PUBLIC_SOCKET_URL=https://lccg.onrender.com
+ARG NEXT_PUBLIC_UPLOAD_URL=https://lccg.onrender.com/uploads
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_SOCKET_URL=$NEXT_PUBLIC_SOCKET_URL \
+    NEXT_PUBLIC_UPLOAD_URL=$NEXT_PUBLIC_UPLOAD_URL \
+    NEXT_TELEMETRY_DISABLED=1
+COPY . .
+# Next needs the public directory to exist for the runner COPY below.
+RUN mkdir -p "apps/${APP}/public" \
+    && npm run build --workspace="@crosscart/${APP}"
+
+FROM node:${NODE_VERSION}-slim AS runner
+WORKDIR /app
+ARG APP
+ENV NODE_ENV=production \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    APP=${APP}
+RUN groupadd --system --gid 1001 nodejs \
+    && useradd --system --uid 1001 --gid nodejs nextjs
+COPY --from=builder --chown=nextjs:nodejs "/app/apps/${APP}/.next/standalone" ./
+COPY --from=builder --chown=nextjs:nodejs "/app/apps/${APP}/.next/static" "./apps/${APP}/.next/static"
+COPY --from=builder --chown=nextjs:nodejs "/app/apps/${APP}/public" "./apps/${APP}/public"
+USER nextjs
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["sh", "-c", "exec node apps/${APP}/server.js"]

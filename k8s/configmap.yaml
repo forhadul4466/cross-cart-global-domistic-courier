@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: crosscart-config
+  namespace: crosscart
+data:
+  NODE_ENV: "production"
+  PORT: "4000"
+  HOST: "0.0.0.0"
+  JWT_ACCESS_EXPIRES_IN: "15m"
+  JWT_REFRESH_EXPIRES_IN: "7d"
+  OTP_LENGTH: "6"
+  OTP_EXPIRY_SECONDS: "300"
+  RATE_LIMIT_MAX: "100"
+  RATE_LIMIT_WINDOW_MS: "60000"
+  FEATURE_LOCKER_ENABLED: "true"
+  FEATURE_BULK_IMPORT_ENABLED: "true"

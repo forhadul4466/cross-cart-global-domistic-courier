@@ -1,0 +1,26 @@
+// ===== Locations API =====
+export const locationsApi = {
+  // Public
+  getAll: () => request<any>({ url: '/locations/all', method: 'GET' }),
+  getDivisions: () => request<any[]>({ url: '/locations/divisions', method: 'GET' }),
+  getDistricts: (divisionId?: string) => request<any[]>({ url: '/locations/districts', method: 'GET', params: divisionId ? { divisionId } : {} }),
+  getUpazilas: (districtId?: string) => request<any[]>({ url: '/locations/upazilas', method: 'GET', params: districtId ? { districtId } : {} }),
+  getAreas: (upazilaId?: string) => request<any[]>({ url: '/locations/areas', method: 'GET', params: upazilaId ? { upazilaId } : {} }),
+  getPostalCodes: (params?: Record<string, any>) => request<any[]>({ url: '/locations/postal-codes', method: 'GET', params }),
+  // Admin CRUD
+  createDivision: (data: any) => request<any>({ url: '/locations/divisions', method: 'POST', data }),
+  updateDivision: (id: string, data: any) => request<any>({ url: `/locations/divisions/${id}`, method: 'PUT', data }),
+  deleteDivision: (id: string) => request<any>({ url: `/locations/divisions/${id}`, method: 'DELETE' }),
+  createDistrict: (data: any) => request<any>({ url: '/locations/districts', method: 'POST', data }),
+  updateDistrict: (id: string, data: any) => request<any>({ url: `/locations/districts/${id}`, method: 'PUT', data }),
+  deleteDistrict: (id: string) => request<any>({ url: `/locations/districts/${id}`, method: 'DELETE' }),
+  createUpazila: (data: any) => request<any>({ url: '/locations/upazilas', method: 'POST', data }),
+  updateUpazila: (id: string, data: any) => request<any>({ url: `/locations/upazilas/${id}`, method: 'PUT', data }),
+  deleteUpazila: (id: string) => request<any>({ url: `/locations/upazilas/${id}`, method: 'DELETE' }),
+  createArea: (data: any) => request<any>({ url: '/locations/areas', method: 'POST', data }),
+  updateArea: (id: string, data: any) => request<any>({ url: `/locations/areas/${id}`, method: 'PUT', data }),
+  deleteArea: (id: string) => request<any>({ url: `/locations/areas/${id}`, method: 'DELETE' }),
+  createPostalCode: (data: any) => request<any>({ url: '/locations/postal-codes', method: 'POST', data }),
+  updatePostalCode: (id: string, data: any) => request<any>({ url: `/locations/postal-codes/${id}`, method: 'PUT', data }),
+  deletePostalCode: (id: string) => request<any>({ url: `/locations/postal-codes/${id}`, method: 'DELETE' }),
+};

@@ -1,0 +1,41 @@
+{
+    "name":  "@crosscart/ui",
+    "version":  "1.0.0",
+    "main":  "./src/index.ts",
+    "types":  "./src/index.ts",
+    "scripts":  {
+                    "type-check":  "tsc --noEmit"
+                },
+    "dependencies":  {
+                         "@crosscart/api-client":  "*",
+                         "@crosscart/auth":  "*",
+                         "@crosscart/constants":  "*",
+                         "@crosscart/design-tokens":  "*",
+                         "@crosscart/types":  "*",
+                         "@crosscart/utils":  "*",
+                         "@radix-ui/react-dialog":  "^1.1.1",
+                         "@hookform/resolvers":  "^5.1.0",
+                         "@tanstack/react-query":  "^5.40.0",
+                         "@tanstack/react-table":  "^8.17.3",
+                         "class-variance-authority":  "^0.7.0",
+                         "clsx":  "^2.1.1",
+                         "date-fns":  "^3.6.0",
+                         "framer-motion":  "^12.40.0",
+                         "html5-qrcode":  "^2.3.8",
+                         "lucide-react":  "^0.378.0",
+                         "react":  "^18.0.0",
+                         "react-hook-form":  "^7.55.0",
+                         "react-router-dom":  "^7.18.6",
+                         "recharts":  "^2.12.7",
+                         "tailwind-merge":  "^2.3.0",
+                         "zod":  "^4.6.7"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^18.3.3",
+                            "typescript":  "^5.4.5"
+                        },
+    "peerDependencies":  {
+                             "react":  "^18.0.0",
+                             "react-router-dom":  "^6.0.0"
+                         }
+}

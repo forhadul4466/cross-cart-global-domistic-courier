@@ -1,0 +1,21 @@
+{
+    "name":  "@crosscart/socket",
+    "version":  "1.0.0",
+    "main":  "./src/index.ts",
+    "types":  "./src/index.ts",
+    "scripts":  {
+                    "type-check":  "tsc --noEmit"
+                },
+    "dependencies":  {
+                         "@crosscart/auth":  "*",
+                         "socket.io-client":  "^4.8.4",
+                         "react":  "^18.3.1"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^18.3.3",
+                            "typescript":  "^5.4.5"
+                        },
+    "peerDependencies":  {
+                             "react":  "^18.0.0"
+                         }
+}

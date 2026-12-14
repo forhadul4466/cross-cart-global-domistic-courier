@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1050" cy="120" r="220" fill="#2563eb" opacity="0.12"/>
+  <circle cx="110" cy="540" r="180" fill="#3b82f6" opacity="0.08"/>
+  <g transform="translate(100 225)">
+    <rect width="180" height="180" rx="40" fill="#2563eb"/>
+    <path d="M45 70 L90 46 L135 70 L90 94 Z" fill="#fff"/>
+    <path d="M45 70 L45 116 L90 140 L90 94 Z" fill="#dbeafe"/>
+    <path d="M135 70 L135 116 L90 140 L90 94 Z" fill="#bfdbfe"/>
+    <rect x="80" y="104" width="20" height="32" rx="4" fill="#60a5fa"/>
+  </g>
+  <text x="330" y="285" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="bold" fill="#ffffff">Cross Cart</text>
+  <text x="333" y="335" font-family="Arial, Helvetica, sans-serif" font-size="40" fill="#60a5fa">Bangladesh</text>
+  <text x="330" y="400" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#cbd5e1">Fast &amp; reliable parcel delivery across all 64 districts.</text>
+  <text x="330" y="455" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#94a3b8">Real-time tracking · Cash on Delivery · Nationwide coverage</text>
+</svg>

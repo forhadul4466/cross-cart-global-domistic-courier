@@ -1,0 +1,163 @@
+/*
+ * Cross Cart Global — design tokens (light + dark).
+ *
+ * This is the shared token layer for every app in the monorepo. The design
+ * system was authored for Tailwind v4 (`@theme inline` + `@custom-variant`),
+ * but the monorepo pins Tailwind v3, so the v4 constructs are bridged like so:
+ *
+ *   - `@custom-variant dark`  -> `darkMode: 'class'` (set in every app config)
+ *   - `@theme inline`         -> `panelColors` in `tailwind.shared.cjs`, which
+ *                                maps every `--color-*` token onto its `--*` var
+ *   - `--radius-*` mapping    -> `panelBorderRadius` in `tailwind.shared.cjs`
+ *   - `--shadow-*` mapping    -> `panelShadow` in `tailwind.shared.cjs`
+ *   - `--font-*` mapping      -> `panelFontFamily` in `tailwind.shared.cjs`
+ *
+ * Token definitions only. The base/component/utility layers live in each
+ * app's stylesheet, because Next.js compiles imported CSS files on their own —
+ * `@layer base` would fail there without a matching `@tailwind base` directive.
+ *
+ * Import this file from an app stylesheet *before* the `@tailwind` directives.
+ */
+
+:root {
+  --radius: 0.75rem;
+
+  --background: #ffffff;
+  --foreground: #12352a;
+
+  --card: #ffffff;
+  --card-foreground: #12352a;
+
+  --popover: #ffffff;
+  --popover-foreground: #12352a;
+
+  --primary: #006b45;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f6f8f7;
+  --secondary-foreground: #12352a;
+
+  --muted: #f6f8f7;
+  --muted-foreground: #64746d;
+
+  --accent: #f1f8f4;
+  --accent-foreground: #006b45;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --info: #2563eb;
+
+  /* Brand */
+  --brand-green: #087f4f;
+  --brand-red: #e51b23;
+  --brand-yellow: #f5c400;
+
+  --soft-green: #f1f8f4;
+  --section: #f6f8f7;
+
+  --border: #e2e8f0;
+  --input: #dce5e0;
+  --ring: #006b45;
+
+  /* Charts */
+  --chart-1: #006b45;
+  --chart-2: #16a34a;
+  --chart-3: #e51b23;
+  --chart-4: #f5c400;
+  --chart-5: #2563eb;
+
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #12352a;
+  --sidebar-primary: #006b45;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f8f4;
+  --sidebar-accent-foreground: #006b45;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #006b45;
+}
+
+.dark {
+  --background: #12352a;
+  --foreground: #f8faf9;
+
+  --card: #17412f;
+  --card-foreground: #f8faf9;
+
+  --popover: #17412f;
+  --popover-foreground: #f8faf9;
+
+  --primary: #087f4f;
+  --primary-foreground: #ffffff;
+
+  --secondary: #1c4a36;
+  --secondary-foreground: #f8faf9;
+
+  --muted: #1c4a36;
+  --muted-foreground: #b7c9c0;
+
+  --accent: #1c4a36;
+  --accent-foreground: #f5c400;
+
+  --destructive: #e51b23;
+  --destructive-foreground: #ffffff;
+
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --info: #60a5fa;
+
+  --brand-green: #087f4f;
+  --brand-red: #e51b23;
+  --brand-yellow: #f5c400;
+
+  --soft-green: #17412f;
+  --section: #12352a;
+
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #f5c400;
+
+  --chart-1: #16a34a;
+  --chart-2: #087f4f;
+  --chart-3: #e51b23;
+  --chart-4: #f5c400;
+  --chart-5: #60a5fa;
+
+  --sidebar: #12352a;
+  --sidebar-foreground: #f8faf9;
+  --sidebar-primary: #087f4f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1c4a36;
+  --sidebar-accent-foreground: #f5c400;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #f5c400;
+}
+
+/*
+ * Dark-mode utility bridge.
+ *
+ * Legacy screens still use static Tailwind neutrals (bg-white, text-gray-900)
+ * while the design system exposes semantic tokens. These scoped overrides make
+ * those screens readable in dark mode without rewriting every page. New code
+ * should prefer bg-card/text-foreground/border-border.
+ */
+.dark .bg-white { background-color: var(--card) !important; }
+.dark .bg-gray-50 { background-color: var(--muted) !important; }
+.dark .bg-gray-100 { background-color: var(--accent) !important; }
+.dark .text-gray-900,
+.dark .text-gray-800 { color: var(--foreground) !important; }
+.dark .text-gray-700,
+.dark .text-gray-600 { color: var(--muted-foreground) !important; }
+.dark .text-gray-500 { color: var(--muted-foreground) !important; }
+.dark .border-gray-100,
+.dark .border-gray-200 { border-color: var(--border) !important; }
+.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border) !important; }
+.dark .hover\:bg-gray-50:hover { background-color: var(--accent) !important; }
+.dark .hover\:bg-gray-100:hover { background-color: var(--accent) !important; }
+.dark input,
+.dark textarea,
+.dark select { color-scheme: dark; }

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: crosscart
+  labels:
+    name: crosscart
+    environment: production

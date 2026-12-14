@@ -1,0 +1,162 @@
+# Prometheus alerting rules for Cross Cart.
+#
+# Apply with:
+#   kubectl apply -f k8s/monitoring/prometheus-rules.yaml
+# or mount this file into a Prometheus rule_files entry.
+#
+# Every alert carries a runbook reference; see docs/OPERATIONS.md.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: crosscart-alerts
+  namespace: crosscart
+  labels:
+    app: crosscart
+    prometheus: kube-prometheus
+spec:
+  groups:
+    - name: crosscart.availability
+      rules:
+        - alert: CrossCartApiDown
+          expr: up{job=~".*crosscart.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Cross Cart API instance is not scrapeable
+            description: >-
+              Prometheus has failed to scrape {{ $labels.instance }} for 2
+              minutes. Check pod status, /health and recent deploys.
+            runbook: docs/OPERATIONS.md#api-down
+
+        - alert: CrossCartNoTraffic
+          expr: sum(rate(http_requests_total[10m])) == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Cross Cart API is receiving no traffic
+            description: >-
+              No HTTP requests have been recorded for 10 minutes. This usually
+              means the load balancer, ingress or DNS is misrouting.
+            runbook: docs/OPERATIONS.md#no-traffic
+
+        - alert: CrossCartRedisDown
+          expr: redis_connected == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Redis is disconnected
+            description: >-
+              Cache and BullMQ queues are unavailable. Notifications, reports
+              and automation retries will stop. Check the redis service and
+              REDIS_URL credentials.
+            runbook: docs/OPERATIONS.md#redis-down
+
+    - name: crosscart.http
+      rules:
+        - alert: CrossCartHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: More than 5% of requests are failing with 5xx
+            description: >-
+              Error ratio is {{ $value | humanizePercentage }}. Inspect the API
+              logs for the failing route, and check MongoDB/Redis health.
+            runbook: docs/OPERATIONS.md#high-error-rate
+
+        - alert: CrossCartHighLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(http_request_duration_ms_bucket[5m]))
+            ) > 2000
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: p95 request latency is above 2 seconds
+            description: >-
+              p95 latency is {{ $value }}ms. Check slow MongoDB queries, index
+              builds, Redis latency and pod CPU throttling.
+            runbook: docs/OPERATIONS.md#high-latency
+
+        - alert: CrossCartMemoryPressure
+          expr: process_resident_memory_bytes > 1.6e9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: API process is using more than 1.6 GB RSS
+            description: >-
+              Resident memory is {{ $value | humanize1024 }}B. Check for a
+              parcel/report query loading large result sets and review the
+              container memory limit.
+            runbook: docs/OPERATIONS.md#memory-pressure
+
+    - name: crosscart.automation
+      rules:
+        - alert: CrossCartAutomationFailures
+          expr: increase(automation_runs_total{status="failed"}[30m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Automation failures are accumulating
+            description: >-
+              {{ $value }} automation runs failed in the last 30 minutes
+              ({{ $labels.automation }}). Open Admin -> Automations, inspect the
+              run history and retry the failed task.
+            runbook: docs/OPERATIONS.md#automation-failures
+
+        - alert: CrossCartSchedulerJobFailures
+          expr: increase(scheduler_job_failures_total[15m]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: A scheduled job failed
+            description: >-
+              Scheduler job {{ $labels.job }} failed. Check API logs for the job
+              name; the scheduler records the error in the automation run
+              history when the job is automation-managed.
+            runbook: docs/OPERATIONS.md#scheduler-failures
+
+        - alert: CrossCartNotificationFailures
+          expr: |
+            (
+              sum(rate(notification_delivery_total{status="failed"}[15m]))
+              /
+              clamp_min(sum(rate(notification_delivery_total[15m])), 0.001)
+            ) > 0.2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: More than 20% of notifications are failing
+            description: >-
+              Failure ratio is {{ $value | humanizePercentage }}. Check provider
+              credentials (SMS/WhatsApp/email/FCM), then inspect
+              notification_delivery_total by channel and the notification
+              collection for the recorded provider error.
+            runbook: docs/OPERATIONS.md#notification-failures
+
+        - alert: CrossCartOutboxBacklogFailures
+          expr: increase(outbox_events_failed_total[15m]) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Outbox events are failing to publish
+            description: >-
+              {{ $value }} outbox publications failed. Webhooks/events may be
+              delayed. Check the outbox dispatcher logs and downstream endpoint
+              availability.
+            runbook: docs/OPERATIONS.md#outbox-failures

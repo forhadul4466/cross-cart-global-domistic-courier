@@ -1,0 +1,220 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+@import '../../../packages/design-tokens/src/theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    @apply bg-background text-foreground antialiased font-sans;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  ::selection {
+    background: #006b45;
+    color: #ffffff;
+  }
+}
+
+@layer utilities {
+  .font-heading {
+    font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  }
+
+  .bg-brand {
+    background-color: #006b45;
+  }
+
+  .bg-brand-dark {
+    background-color: #12352a;
+  }
+
+  .text-brand {
+    color: #006b45;
+  }
+
+  .text-brand-dark {
+    color: #12352a;
+  }
+
+  /* Kiosk sizing: layout follows viewport height, typography and spacing use
+     clamped rem/vh so the same screen works on a phone and a 32" display. */
+  .kiosk-viewport {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .kiosk-pad {
+    padding: clamp(0.85rem, 2.2vh, 2rem);
+  }
+
+  .kiosk-pad-x {
+    padding-left: clamp(0.9rem, 3vw, 2rem);
+    padding-right: clamp(0.9rem, 3vw, 2rem);
+  }
+
+  .kiosk-pad-y {
+    padding-top: clamp(0.7rem, 2vh, 1.5rem);
+    padding-bottom: clamp(0.7rem, 2vh, 1.5rem);
+  }
+
+  .kiosk-gap {
+    gap: clamp(0.75rem, 1.8vh, 1.5rem);
+  }
+
+  .kiosk-body {
+    font-size: clamp(0.78rem, 1.65vh, 0.95rem);
+    line-height: 1.5;
+  }
+
+  .kiosk-small {
+    font-size: clamp(0.63rem, 1.35vh, 0.78rem);
+    line-height: 1.35;
+  }
+
+  .kiosk-eyebrow {
+    font-size: clamp(0.55rem, 1.15vh, 0.65rem);
+    letter-spacing: 0.24em;
+  }
+
+  .kiosk-title {
+    font-size: clamp(1.2rem, 3vh, 1.65rem);
+    line-height: 1.15;
+  }
+
+  .kiosk-hero {
+    font-size: clamp(1.45rem, 3.6vh, 2rem);
+    line-height: 1.1;
+  }
+
+  .kiosk-primary-action {
+    min-height: clamp(6.5rem, 20vh, 11rem);
+    min-height: clamp(6.5rem, 20dvh, 11rem);
+    padding: clamp(1rem, 2.6vh, 2rem) clamp(1rem, 3vw, 1.5rem);
+  }
+
+  .kiosk-key {
+    min-height: clamp(3rem, 7vh, 4.5rem);
+    min-height: clamp(3rem, 7dvh, 4.5rem);
+  }
+
+  .pin-slot {
+    width: clamp(2rem, 6vw, 3.25rem);
+    height: clamp(2.65rem, 7vh, 4rem);
+    height: clamp(2.65rem, 7dvh, 4rem);
+  }
+
+  .kiosk-compartment {
+    min-height: clamp(3.9rem, 8.5vh, 5.25rem);
+    min-height: clamp(3.9rem, 8.5dvh, 5.25rem);
+    padding: clamp(0.4rem, 1vh, 0.75rem);
+  }
+
+  .kiosk-list-scroll {
+    max-height: clamp(12rem, 36vh, 26rem);
+    max-height: clamp(12rem, 36dvh, 26rem);
+  }
+
+  .kiosk-modal {
+    max-height: calc(100vh - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+  }
+
+  .kiosk-result-number {
+    font-size: clamp(3rem, 12vh, 4.5rem);
+    font-size: clamp(3rem, 12dvh, 4.5rem);
+    line-height: 1;
+  }
+}
+
+@keyframes locker-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-0.5rem); }
+  40% { transform: translateX(0.5rem); }
+  60% { transform: translateX(-0.3rem); }
+  80% { transform: translateX(0.3rem); }
+}
+
+.locker-shake {
+  animation: locker-shake 0.35s ease-in-out;
+}
+
+@keyframes locker-pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.locker-pop {
+  animation: locker-pop 0.25s ease-out both;
+}
+
+::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f8f4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5d1;
+  border-radius: 0.625rem;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5d1 #f1f8f4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

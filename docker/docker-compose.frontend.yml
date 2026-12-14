@@ -1,0 +1,158 @@
+# Portal containers for the Cross Cart frontend workspace.
+#
+# Run together with the backend stack:
+#   docker compose -f docker/docker-compose.yml -f docker-compose.frontend.yml up -d
+#
+# Build-time API URLs are baked into the bundles. Set PUBLIC_API_URL /
+# PUBLIC_SOCKET_URL / PUBLIC_UPLOAD_URL in docker/.env before building, then
+# rebuild the portals after any change.
+version: '3.9'
+
+x-next-env: &next-env
+  NODE_ENV: production
+
+x-build-args: &build-args
+  NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000/api/v1}
+  NEXT_PUBLIC_SOCKET_URL: ${PUBLIC_SOCKET_URL:-http://localhost:4000}
+  NEXT_PUBLIC_UPLOAD_URL: ${PUBLIC_UPLOAD_URL:-http://localhost:4000/uploads}
+
+x-vite-build-args: &vite-build-args
+  VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:4000/api/v1}
+  VITE_SOCKET_URL: ${PUBLIC_SOCKET_URL:-http://localhost:4000}
+  VITE_UPLOAD_URL: ${PUBLIC_UPLOAD_URL:-http://localhost:4000/uploads}
+  # Optional local lock-controller bridge for the locker display (one build per
+  # hardware fleet if the bridge origin differs at each site).
+  VITE_LOCKER_BRIDGE_URL: ${PUBLIC_LOCKER_BRIDGE_URL:-}
+
+services:
+  web-marketing:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.next
+      args:
+        APP: marketing-website
+        <<: *build-args
+    container_name: crosscart-web-marketing
+    restart: unless-stopped
+    environment: *next-env
+    networks: [crosscart-network]
+
+  web-customer:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.next
+      args:
+        APP: customer-portal
+        <<: *build-args
+    container_name: crosscart-web-customer
+    restart: unless-stopped
+    environment: *next-env
+    networks: [crosscart-network]
+
+  web-merchant:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.next
+      args:
+        APP: merchant-portal
+        <<: *build-args
+    container_name: crosscart-web-merchant
+    restart: unless-stopped
+    environment: *next-env
+    networks: [crosscart-network]
+
+  web-tracking:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.next
+      args:
+        APP: tracking-website
+        <<: *build-args
+    container_name: crosscart-web-tracking
+    restart: unless-stopped
+    environment: *next-env
+    networks: [crosscart-network]
+
+  web-admin:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: admin-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-admin
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  web-finance:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: finance-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-finance
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  web-hub:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: hub-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-hub
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  web-operations:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: operations-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-operations
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  web-rider:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: rider-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-rider
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  web-support:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: support-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-support
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+  # One deployment serves every locker display. Each display is paired to a
+  # single locker from Admin → Lockers → Pair display.
+  web-locker:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.vite
+      args:
+        APP: locker-panel
+        <<: *vite-build-args
+    container_name: crosscart-web-locker
+    restart: unless-stopped
+    networks: [crosscart-network]
+
+networks:
+  crosscart-network:
+    # Shares the network created by docker/docker-compose.yml (Compose applies
+    # the same project prefix to both files). Do not mark it external.

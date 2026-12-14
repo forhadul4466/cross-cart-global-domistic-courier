@@ -1,0 +1,13 @@
+{
+  "name": "@crosscart/permissions",
+  "version": "1.0.0",
+  "main": "./src/index.tsx",
+  "types": "./src/index.tsx",
+  "scripts": { "type-check": "tsc --noEmit" },
+  "dependencies": {
+    "@crosscart/types": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}
