@@ -263,7 +263,7 @@ export async function buildApp() {
 
     servers: [
       {
-        url: 'https://lccg.onrender.com',
+        url: 'https://cross-cart-local-load-balancer.onrender.com',
         description: 'Production Server',
       },
       {

@@ -60,9 +60,14 @@ https://api.yourdomain.com
 https://api.yourdomain.com/uploads
 ```
 
-The current live Render URL is `https://lccg.onrender.com`; it is an older
-build, so redeploy the backend before testing the new locker/compartment
-features.
+The current live API gateway is `https://cross-cart-local-load-balancer.onrender.com`
+(HTTP routes under `/api/v1`). Socket.IO and file uploads are pinned directly to
+one backing Render service, for example
+`https://cross-cart-global-domistic-courier-j9zn.onrender.com`, because the gateway
+proxies HTTP requests across the fleet while uploads live on each backend.
+Frontend config automatically migrates retired `lccg*.onrender.com` env values to
+these live hosts, but you should still update every Vercel project's environment
+variables and redeploy.
 
 ## 2. Create one Vercel project per app
 
@@ -107,9 +112,9 @@ the first production build, and redeploy after changing them.
 ### Vite apps (admin, finance, hub, operations, rider, support, locker)
 
 ```env
-VITE_API_URL=https://api.yourdomain.com/api/v1
-VITE_SOCKET_URL=https://api.yourdomain.com
-VITE_UPLOAD_URL=https://api.yourdomain.com/uploads
+VITE_API_URL=https://cross-cart-local-load-balancer.onrender.com/api/v1
+VITE_SOCKET_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com
+VITE_UPLOAD_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com/uploads
 ```
 
 Optional:
@@ -128,9 +133,9 @@ VITE_LOCKER_BRIDGE_URL=http://192.168.1.50:8080
 ### Next.js apps (customer, merchant, tracking, marketing)
 
 ```env
-NEXT_PUBLIC_API_URL=https://api.yourdomain.com/api/v1
-NEXT_PUBLIC_SOCKET_URL=https://api.yourdomain.com
-NEXT_PUBLIC_UPLOAD_URL=https://api.yourdomain.com/uploads
+NEXT_PUBLIC_API_URL=https://cross-cart-local-load-balancer.onrender.com/api/v1
+NEXT_PUBLIC_SOCKET_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com
+NEXT_PUBLIC_UPLOAD_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com/uploads
 ```
 
 Merchant portal also uses:
@@ -195,7 +200,7 @@ Set environment variables per project with `vercel env add` or the dashboard.
 ## 6. Post-deploy checklist
 
 1. Open every panel on its custom domain.
-2. Confirm login against the **new** API host, not `lccg.onrender.com`.
+2. Confirm login against the live API gateway (`https://cross-cart-local-load-balancer.onrender.com/api/v1`), not a retired `lccg*.onrender.com` host.
 3. Confirm `/api/v1/lockers` and the compartment setup modal load.
 4. Confirm Socket.IO shows live tracking updates (requires API WebSocket
    support and correct CORS).
@@ -211,7 +216,7 @@ Set environment variables per project with `vercel env add` or the dashboard.
 | `404` on an admin/support/portal refresh | Missing SPA rewrite. The app's `vercel.json` must be present and the project Root Directory must be the app folder. |
 | Build cannot find `@crosscart/ui` | Wrong Root Directory or install command. Use `frontend/apps/<app>` and `cd ../.. && npm ci`. |
 | Build says `next: not found` | Install command ran at the wrong directory. Keep the checked-in `vercel.json`; do not set Root Directory to `frontend/`. |
-| API calls go to `lccg.onrender.com` | Env values were set after the last build. Redeploy after adding `VITE_API_URL` / `NEXT_PUBLIC_API_URL`. |
+| API calls go to an old `lccg*.onrender.com` host | Retired hosts are migrated automatically in current bundles; if an old bundle is still cached, redeploy after setting `VITE_API_URL` / `NEXT_PUBLIC_API_URL` to `https://cross-cart-local-load-balancer.onrender.com/api/v1`. |
 | CORS error | Add the exact panel origin (including `https://`) to backend `CORS_ORIGINS`, then redeploy the API. |
 | Socket connection fails | Vercel cannot host the Socket.IO server. Check the API host, `CORS_ORIGINS`, and that the backend is running. |
 | Vercel build output not found | Vite projects must output `dist`; Next projects use `.next`. Check the Root Directory and `vercel.json`. |

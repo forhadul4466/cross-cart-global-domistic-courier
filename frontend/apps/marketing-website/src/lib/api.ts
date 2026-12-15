@@ -1,5 +1,5 @@
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || 'https://lccg-main.onrender.com/api/v1';
+  process.env.NEXT_PUBLIC_API_URL || 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 /**
  * Placeholder tracking number removed. Use real tracking numbers from parcels.

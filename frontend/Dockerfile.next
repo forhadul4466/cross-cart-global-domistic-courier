@@ -26,9 +26,9 @@ FROM deps AS builder
 ARG APP
 # Live API by default so a build without explicit build args still ships a
 # working bundle (Next.js bakes NEXT_PUBLIC_* at build time).
-ARG NEXT_PUBLIC_API_URL=https://lccg.onrender.com/api/v1
-ARG NEXT_PUBLIC_SOCKET_URL=https://lccg.onrender.com
-ARG NEXT_PUBLIC_UPLOAD_URL=https://lccg.onrender.com/uploads
+ARG NEXT_PUBLIC_API_URL=https://cross-cart-local-load-balancer.onrender.com/api/v1
+ARG NEXT_PUBLIC_SOCKET_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com
+ARG NEXT_PUBLIC_UPLOAD_URL=https://cross-cart-global-domistic-courier-j9zn.onrender.com/uploads
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_SOCKET_URL=$NEXT_PUBLIC_SOCKET_URL \
     NEXT_PUBLIC_UPLOAD_URL=$NEXT_PUBLIC_UPLOAD_URL \

@@ -1,4 +1,4 @@
-const BASE = 'https://lccg.onrender.com/api/v1';
+const BASE = 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 async function call(path: string, opts: { method?: string; token?: string; body?: any } = {}) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };

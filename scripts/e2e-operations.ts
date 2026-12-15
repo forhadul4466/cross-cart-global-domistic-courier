@@ -1,4 +1,4 @@
-const BASE = 'https://lccg.onrender.com/api/v1';
+const BASE = 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 const results: { name: string; ok: boolean; summary: string }[] = [];
 

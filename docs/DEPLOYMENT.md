@@ -227,7 +227,7 @@ There is **no frontend Dockerfile** — the frontend is deployed on Vercel.
 
 ## Render (current live deployment)
 
-- **API base URL:** `https://lccg.onrender.com` (`/api/v1` for routes)
+- **API base URL:** `https://cross-cart-local-load-balancer.onrender.com` (`/api/v1` for routes)
 - **Health:** `GET /health`, `GET /ready`, `GET /live`
 - **Metrics:** `GET /metrics` (Prometheus text; set `METRICS_TOKEN` to require a bearer token)
 - **API docs:** `GET /docs` — only registered when `NODE_ENV=development`
@@ -241,7 +241,7 @@ REDIS_URL=rediss://...       # optional: without it jobs run inline and /health 
 JWT_ACCESS_SECRET=<32+ random chars>
 JWT_REFRESH_SECRET=<32+ random chars>
 CORS_ORIGINS=https://ccl-customar.vercel.app,https://ccl-tracking.vercel.app,https://ccl-marketing.vercel.app,https://ccl-admin-panel.vercel.app,https://finance-panel-lake.vercel.app,https://pickup-shop-panel.vercel.app,https://locker-panel-nine.vercel.app,https://support-panel-five.vercel.app,https://operations-panel-three.vercel.app
-PUBLIC_BASE_URL=https://lccg-main.onrender.com
+PUBLIC_BASE_URL=https://cross-cart-local-load-balancer.onrender.com
 METRICS_TOKEN=<random token>  # recommended: keeps /metrics private
 ```
 
@@ -256,7 +256,7 @@ METRICS_TOKEN=<random token>  # recommended: keeps /metrics private
 - **Metrics:** `GET /metrics` (Prometheus format)
 - **Redis:** `redis-cli ping`
 - **MongoDB:** `mongosh --eval "db.ping()"`
-- **Deploys:** backend → Render (`https://lccg.onrender.com`) and frontend → Vercel, both triggered by the platform Git integrations on pushes to `main` (`.github/workflows/ci.yml` only runs checks)
+- **Deploys:** backend → Render (`https://cross-cart-local-load-balancer.onrender.com`) and frontend → Vercel, both triggered by the platform Git integrations on pushes to `main` (`.github/workflows/ci.yml` only runs checks)
 
 ## Scaling
 

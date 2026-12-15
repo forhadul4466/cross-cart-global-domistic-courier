@@ -20,7 +20,7 @@ import {
   routeApi,
 } from '@crosscart/api-client';
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://lccg-main.onrender.com/api/v1';
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 if (typeof window !== 'undefined') {
   loadTokens();

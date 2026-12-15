@@ -2,7 +2,7 @@
 
 import type { Parcel } from '@crosscart/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://lccg-main.onrender.com/api/v1';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 interface TrackingResult {
   parcel: Parcel | null;

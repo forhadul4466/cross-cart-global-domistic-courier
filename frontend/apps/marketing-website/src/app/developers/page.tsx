@@ -12,7 +12,7 @@ export const metadata = {
   description: 'Integrate Cross Cart delivery into your platform. Create parcels, track shipments, generate labels and receive real-time webhook updates with one REST API.',
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://lccg-main.onrender.com/api/v1';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cross-cart-local-load-balancer.onrender.com/api/v1';
 
 type Facility = { title: string; description: string; icon: LucideIcon };
 
