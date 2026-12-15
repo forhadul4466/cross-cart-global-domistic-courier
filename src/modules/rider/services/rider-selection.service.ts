@@ -290,7 +290,7 @@ async function findCandidates(
 
   // A zone id is translated into the district filter it covers.
   let district = options.district ? String(options.district) : undefined;
-  let districtId = options.districtId ? String(options.districtId) : undefined;
+  const districtId = options.districtId ? String(options.districtId) : undefined;
   if (!district && !districtId && options.zoneId) {
     const zone = await DeliveryZone.findById(options.zoneId).select('districts').lean();
     const districts = (zone as any)?.districts;

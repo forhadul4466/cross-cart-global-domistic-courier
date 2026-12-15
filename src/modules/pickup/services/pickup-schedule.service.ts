@@ -75,8 +75,8 @@ export function computeNextPickupRun(schedule: ScheduleLike, from = new Date()):
     ? schedule.daysOfWeek.map(Number)
     : [1, 2, 3, 4, 5];
 
-  let cursor = new Date(Math.max(from.getTime(), startBoundary.getTime()));
-  let { year, month, day } = dhakaParts(cursor);
+  const cursor = new Date(Math.max(from.getTime(), startBoundary.getTime()));
+  const { year, month, day } = dhakaParts(cursor);
   let candidate = dhakaInstant(year, month, day, hour, minute);
   if (candidate.getTime() < Math.max(from.getTime(), startBoundary.getTime())) {
     candidate = new Date(candidate.getTime() + DAY_MS);
