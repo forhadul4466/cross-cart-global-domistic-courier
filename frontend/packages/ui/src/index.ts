@@ -58,3 +58,15 @@ export { ScanPhotoCapture } from './components/scan-photo-capture';
 export type { ScanPhotoCaptureProps } from './components/scan-photo-capture';
 export { CodeScanner, extractTrackingNumber } from './components/code-scanner';
 export type { CodeScannerMode, CodeScannerProps, ScanCapture } from './components/code-scanner';
+
+// Enterprise back-office feature pages (shared across admin / operations / finance / hub / support panels)
+export { NetworkPage, TransfersPage } from './enterprise/NetworkPage';
+export { AccessPage } from './enterprise/AccessPage';
+export { CodReconPage } from './enterprise/CodReconPage';
+export { WorkforcePage } from './enterprise/WorkforcePage';
+export { RiskPage } from './enterprise/RiskPage';
+export { InventoryPage } from './enterprise/InventoryPage';
+export { DeveloperPage } from './enterprise/DeveloperPage';
+export { PricingExtPage } from './enterprise/PricingExtPage';
+export { SystemOpsPage } from './enterprise/SystemOpsPage';
+export { LogisticsToolsPage } from './enterprise/LogisticsToolsPage';

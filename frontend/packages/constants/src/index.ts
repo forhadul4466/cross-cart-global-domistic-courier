@@ -204,6 +204,10 @@ export const ROLES = [
   { value: UserRole.FINANCE_AGENT, label: 'Finance Agent' },
   { value: UserRole.SUPPORT_MANAGER, label: 'Support Manager' },
   { value: UserRole.SUPPORT_AGENT, label: 'Support Agent' },
+  { value: UserRole.ORGANIZATION_ADMIN, label: 'Organization Admin' },
+  { value: UserRole.FRANCHISE_ADMIN, label: 'Franchise Admin' },
+  { value: UserRole.BRANCH_MANAGER, label: 'Branch Manager' },
+  { value: UserRole.OPERATIONS_MANAGER, label: 'Operations Manager' },
 ] as const;
 
 export const PERMISSIONS = {

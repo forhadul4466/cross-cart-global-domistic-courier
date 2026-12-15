@@ -2,7 +2,10 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@crosscart/auth';
 import { useIsAuthenticated, useAuthLoading, useIsSetupComplete } from '@crosscart/hooks';
-import { AppLayout, Spinner } from '@crosscart/ui';
+import {
+  AppLayout, Spinner, NetworkPage, AccessPage, CodReconPage, WorkforcePage, RiskPage,
+  InventoryPage, DeveloperPage, PricingExtPage, SystemOpsPage, LogisticsToolsPage,
+} from '@crosscart/ui';
 import { isRoleAtLeast } from '@crosscart/permissions';
 import { UserRole } from '@crosscart/types';
 import {
@@ -11,6 +14,7 @@ import {
   Package, ShoppingCart, Box, Navigation, LifeBuoy, Bell,
   MapPin, Undo2, FolderTree, Landmark, Wallet, Receipt, Percent, BookOpen,
   Megaphone, SlidersHorizontal, CreditCard, Activity, User, AlertTriangle, PlugZap, MessageSquare, Gauge, CalendarCheck2, Inbox,
+  Network, GitBranch, ArrowLeftRight, ShieldCheck, HandCoins, Boxes, Tags, Wrench, KeyRound, Server,
 } from 'lucide-react';
 import { sidebarSections } from './routes';
 import { RealtimeSync } from './components/RealtimeSync';
@@ -117,6 +121,16 @@ const iconMap: Record<string, React.ReactNode> = {
   Gauge: <Gauge className="h-5 w-5" />,
   CalendarCheck2: <CalendarCheck2 className="h-5 w-5" />,
   Inbox: <Inbox className="h-5 w-5" />,
+  Network: <Network className="h-5 w-5" />,
+  GitBranch: <GitBranch className="h-5 w-5" />,
+  ArrowLeftRight: <ArrowLeftRight className="h-5 w-5" />,
+  ShieldCheck: <ShieldCheck className="h-5 w-5" />,
+  HandCoins: <HandCoins className="h-5 w-5" />,
+  Boxes: <Boxes className="h-5 w-5" />,
+  Tags: <Tags className="h-5 w-5" />,
+  Wrench: <Wrench className="h-5 w-5" />,
+  KeyRound: <KeyRound className="h-5 w-5" />,
+  Server: <Server className="h-5 w-5" />,
 };
 
 const sidebarConfig = sidebarSections.map((section) => ({
@@ -177,6 +191,28 @@ function AdminLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+const ENTERPRISE_ROLES: UserRole[] = [
+  UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN,
+  UserRole.BRANCH_MANAGER, UserRole.OPERATIONS_MANAGER, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR,
+  UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT,
+];
+
+function adminEnterpriseRoute(path: string, element: React.ReactNode, roles: UserRole[] = ENTERPRISE_ROLES) {
+  return (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <AuthGuard>
+          <AdminLayout>
+            <RoleGuard allowedRoles={roles}>{element}</RoleGuard>
+          </AdminLayout>
+        </AuthGuard>
+      }
+    />
+  );
+}
+
 export default function App() {
   const loadUser = useAuth((s) => s.loadUser);
   const navigate = useNavigate();
@@ -218,7 +254,7 @@ export default function App() {
         element={
           <AuthGuard>
             <AdminLayout>
-              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN]}>
+              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN, UserRole.BRANCH_MANAGER, UserRole.OPERATIONS_MANAGER]}>
                 <Dashboard />
               </RoleGuard>
             </AdminLayout>
@@ -931,6 +967,19 @@ export default function App() {
           </AuthGuard>
         }
       />
+      {adminEnterpriseRoute('/organizations', <NetworkPage initialTab="organizations" />)}
+      {adminEnterpriseRoute('/franchises', <NetworkPage initialTab="franchises" />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN, UserRole.OPERATIONS_MANAGER, UserRole.FINANCE_MANAGER])}
+      {adminEnterpriseRoute('/branches', <NetworkPage initialTab="branches" />)}
+      {adminEnterpriseRoute('/transfers', <NetworkPage initialTab="transfers" />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN, UserRole.BRANCH_MANAGER, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR, UserRole.OPERATIONS_MANAGER])}
+      {adminEnterpriseRoute('/access', <AccessPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN])}
+      {adminEnterpriseRoute('/cod-reconciliation', <CodReconPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.OPERATIONS_MANAGER, UserRole.BRANCH_MANAGER, UserRole.HUB_MANAGER])}
+      {adminEnterpriseRoute('/workforce', <WorkforcePage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN, UserRole.BRANCH_MANAGER, UserRole.OPERATIONS_MANAGER, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT])}
+      {adminEnterpriseRoute('/risk', <RiskPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.OPERATIONS_MANAGER, UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.FINANCE_MANAGER])}
+      {adminEnterpriseRoute('/inventory', <InventoryPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN, UserRole.BRANCH_MANAGER, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR, UserRole.OPERATIONS_MANAGER, UserRole.FINANCE_MANAGER])}
+      {adminEnterpriseRoute('/pricing-ext', <PricingExtPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.OPERATIONS_MANAGER])}
+      {adminEnterpriseRoute('/logistics-tools', <LogisticsToolsPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.OPERATIONS_MANAGER, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR, UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.FINANCE_MANAGER])}
+      {adminEnterpriseRoute('/developer', <DeveloperPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN])}
+      {adminEnterpriseRoute('/system-ops', <SystemOpsPage />, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.OPERATIONS_MANAGER])}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

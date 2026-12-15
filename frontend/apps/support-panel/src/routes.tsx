@@ -65,6 +65,13 @@ export const sidebarSections = [
     ],
   },
   {
+    label: 'Risk & Evidence',
+    items: [
+      { icon: 'Gauge', label: 'SLA & Fraud', to: '/risk' },
+      { icon: 'Paperclip', label: 'Claim Evidence', to: '/claim-tools' },
+    ],
+  },
+  {
     label: 'Further',
     items: [
       { icon: 'Warehouse', label: 'Locker Setup', to: '/lockers', roles: [UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.ADMIN, UserRole.SUPER_ADMIN] },
@@ -97,6 +104,8 @@ export const protectedRoutes = [
   { path: '/lockers', label: 'Locker Setup', roles: [UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.ADMIN, UserRole.SUPER_ADMIN] },
   { path: '/reports', label: 'Support Reports', roles: [UserRole.SUPPORT_MANAGER, UserRole.ADMIN, UserRole.SUPER_ADMIN] },
   { path: '/locations', label: 'Locations', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN] },
+  { path: '/risk', label: 'SLA & Fraud', roles: [UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.ADMIN, UserRole.SUPER_ADMIN] },
+  { path: '/claim-tools', label: 'Claim Evidence', roles: [UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT, UserRole.ADMIN, UserRole.SUPER_ADMIN] },
   // Keep route guards aligned with the backend gates so users never see a
   // page that 403s on every call.
   { path: '/cod-pricing', label: 'COD Pricing', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN] },

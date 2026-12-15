@@ -8,7 +8,7 @@ import { DeliveryAttempt } from '@dbmodels/enterprise.models.js';
 
 const READ_ROLES = [
   UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.ORGANIZATION_ADMIN, UserRole.FRANCHISE_ADMIN,
-  UserRole.BRANCH_MANAGER, UserRole.HUB_MANAGER, UserRole.OPERATIONS_MANAGER,
+  UserRole.BRANCH_MANAGER, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR, UserRole.OPERATIONS_MANAGER,
   UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT,
   UserRole.MERCHANT, UserRole.MERCHANT_STAFF, UserRole.RIDER, UserRole.CUSTOMER,
 ] as const;

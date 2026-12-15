@@ -1330,4 +1330,251 @@ export const locationsApi = {
 };
 
 
+// ===== Enterprise modules (organizations, franchises, branches, transfers) =====
+export const organizationsApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/organizations', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/organizations/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/organizations', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/organizations/${id}`, method: 'PUT', data }),
+  structure: (id: string) => request<any>({ url: `/organizations/${id}/structure`, method: 'GET' }),
+  users: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/organizations/${id}/users`, method: 'GET', params }),
+  branches: (id: string, params?: Record<string, any>) => request<any>({ url: `/organizations/${id}/branches`, method: 'GET', params }),
+  franchises: (id: string, params?: Record<string, any>) => request<any>({ url: `/organizations/${id}/franchises`, method: 'GET', params }),
+  financialSummary: (id: string) => request<any>({ url: `/organizations/${id}/financial-summary`, method: 'GET' }),
+};
+
+export const franchisesApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/franchises', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/franchises/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/franchises', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/franchises/${id}`, method: 'PUT', data }),
+  setStatus: (id: string, status: string) => request<any>({ url: `/franchises/${id}/status`, method: 'PATCH', data: { status } }),
+  approve: (id: string) => request<any>({ url: `/franchises/${id}/approve`, method: 'POST', data: {} }),
+  reject: (id: string, reason: string) => request<any>({ url: `/franchises/${id}/reject`, method: 'POST', data: { reason } }),
+  branches: (id: string) => request<any>({ url: `/franchises/${id}/branches`, method: 'GET' }),
+  assignBranch: (id: string, branchId: string) => request<any>({ url: `/franchises/${id}/branches`, method: 'POST', data: { branchId } }),
+  commission: (id: string) => request<any>({ url: `/franchises/${id}/commission`, method: 'GET' }),
+  updateCommission: (id: string, data: any) => request<any>({ url: `/franchises/${id}/commission`, method: 'PUT', data }),
+  settlements: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/franchises/${id}/settlements`, method: 'GET', params }),
+  createSettlement: (id: string, data: any) => request<any>({ url: `/franchises/${id}/settlements`, method: 'POST', data }),
+  approveSettlement: (id: string, settlementId: string) => request<any>({ url: `/franchises/${id}/settlements/${settlementId}/approve`, method: 'POST', data: {} }),
+  ledger: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/franchises/${id}/ledger`, method: 'GET', params }),
+  performance: (id: string) => request<any>({ url: `/franchises/${id}/performance`, method: 'GET' }),
+  documents: (id: string) => request<any>({ url: `/franchises/${id}/documents`, method: 'GET' }),
+  addDocument: (id: string, data: any) => request<any>({ url: `/franchises/${id}/documents`, method: 'POST', data }),
+};
+
+export const branchesApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/branches', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/branches/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/branches', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/branches/${id}`, method: 'PUT', data }),
+  setStatus: (id: string, status: string) => request<any>({ url: `/branches/${id}/status`, method: 'PATCH', data: { status } }),
+  archive: (id: string) => request<any>({ url: `/branches/${id}`, method: 'DELETE' }),
+  staff: (id: string) => request<any>({ url: `/branches/${id}/staff`, method: 'GET' }),
+  assignStaff: (id: string, data: any) => request<any>({ url: `/branches/${id}/staff`, method: 'POST', data }),
+  removeStaff: (id: string, userId: string) => request<any>({ url: `/branches/${id}/staff/${userId}`, method: 'DELETE' }),
+  riders: (id: string) => request<any>({ url: `/branches/${id}/riders`, method: 'GET' }),
+  parcels: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/branches/${id}/parcels`, method: 'GET', params }),
+  cod: (id: string) => request<any>({ url: `/branches/${id}/cod`, method: 'GET' }),
+  ledger: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/branches/${id}/ledger`, method: 'GET', params }),
+  performance: (id: string) => request<any>({ url: `/branches/${id}/performance`, method: 'GET' }),
+  workingHours: (id: string) => request<any>({ url: `/branches/${id}/working-hours`, method: 'GET' }),
+  updateWorkingHours: (id: string, workingHours: any) => request<any>({ url: `/branches/${id}/working-hours`, method: 'PUT', data: { workingHours } }),
+};
+
+export const transfersApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/transfers', method: 'GET', params }),
+  manifests: (params?: Record<string, any>) => paginated<any>({ url: '/transfers/manifest', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/transfers/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/transfers', method: 'POST', data }),
+  addParcels: (id: string, parcelIds: string[]) => request<any>({ url: `/transfers/${id}/parcels`, method: 'POST', data: { parcelIds } }),
+  removeParcel: (id: string, parcelId: string) => request<any>({ url: `/transfers/${id}/parcels/${parcelId}`, method: 'DELETE' }),
+  verify: (id: string) => request<any>({ url: `/transfers/${id}/verify`, method: 'POST', data: {} }),
+  dispatch: (id: string, data?: any) => request<any>({ url: `/transfers/${id}/dispatch`, method: 'POST', data: data || {} }),
+  receive: (id: string, data?: any) => request<any>({ url: `/transfers/${id}/receive`, method: 'POST', data: data || {} }),
+  reportShortage: (id: string, data: any) => request<any>({ url: `/transfers/${id}/shortage`, method: 'POST', data }),
+  reportDamage: (id: string, data: any) => request<any>({ url: `/transfers/${id}/damage`, method: 'POST', data }),
+  timeline: (id: string) => request<any>({ url: `/transfers/${id}/timeline`, method: 'GET' }),
+  manifest: (id: string) => request<any>({ url: `/transfers/${id}/manifest`, method: 'GET' }),
+};
+
+// ===== Access / Roles =====
+export const accessApi = {
+  permissions: () => request<any>({ url: '/permissions', method: 'GET' }),
+  roles: (params?: Record<string, any>) => paginated<any>({ url: '/roles', method: 'GET', params }),
+  getRole: (id: string) => request<any>({ url: `/roles/${id}`, method: 'GET' }),
+  createRole: (data: any) => request<any>({ url: '/roles', method: 'POST', data }),
+  updateRole: (id: string, data: any) => request<any>({ url: `/roles/${id}`, method: 'PUT', data }),
+  deleteRole: (id: string) => request<any>({ url: `/roles/${id}`, method: 'DELETE' }),
+  addRolePermissions: (id: string, permissions: string[]) => request<any>({ url: `/roles/${id}/permissions`, method: 'POST', data: { permissions } }),
+  setRolePermissions: (id: string, permissions: string[]) => request<any>({ url: `/roles/${id}/permissions`, method: 'PUT', data: { permissions } }),
+  userRoles: (userId: string) => request<any>({ url: `/users/${userId}/roles`, method: 'GET' }),
+  assignRole: (userId: string, data: any) => request<any>({ url: `/users/${userId}/roles`, method: 'POST', data }),
+  removeRole: (userId: string, roleId: string) => request<any>({ url: `/users/${userId}/roles/${roleId}`, method: 'DELETE' }),
+};
+
+// ===== Extension APIs =====
+export const pricingExtApi = {
+  zones: (params?: Record<string, any>) => paginated<any>({ url: '/pricing/zones', method: 'GET', params }),
+  createZone: (data: any) => request<any>({ url: '/pricing/zones', method: 'POST', data }),
+  updateZone: (id: string, data: any) => request<any>({ url: `/pricing/zones/${id}`, method: 'PUT', data }),
+  setZoneStatus: (id: string, isActive: boolean) => request<any>({ url: `/pricing/zones/${id}/status`, method: 'PATCH', data: { isActive } }),
+  deleteZone: (id: string) => request<any>({ url: `/pricing/zones/${id}`, method: 'DELETE' }),
+  surcharges: (params?: Record<string, any>) => paginated<any>({ url: '/pricing/surcharges', method: 'GET', params }),
+  createSurcharge: (data: any) => request<any>({ url: '/pricing/surcharges', method: 'POST', data }),
+  updateSurcharge: (id: string, data: any) => request<any>({ url: `/pricing/surcharges/${id}`, method: 'PUT', data }),
+  setSurchargeStatus: (id: string, isActive: boolean) => request<any>({ url: `/pricing/surcharges/${id}/status`, method: 'PATCH', data: { isActive } }),
+  deleteSurcharge: (id: string) => request<any>({ url: `/pricing/surcharges/${id}`, method: 'DELETE' }),
+  history: (params?: Record<string, any>) => paginated<any>({ url: '/pricing/history', method: 'GET', params }),
+};
+
+export const parcelOpsApi = {
+  reassign: (id: string, data: any) => request<any>({ url: `/parcels/${id}/reassign`, method: 'POST', data }),
+  hold: (id: string, data: any) => request<any>({ url: `/parcels/${id}/hold`, method: 'POST', data }),
+  release: (id: string, data?: any) => request<any>({ url: `/parcels/${id}/release`, method: 'POST', data: data || {} }),
+  actions: (id: string) => request<any>({ url: `/parcels/${id}/actions`, method: 'GET' }),
+};
+
+export const deliveryExtApi = {
+  proof: (id: string) => request<any>({ url: `/deliveries/${id}/proof`, method: 'GET' }),
+  attempts: (id: string) => request<any>({ url: `/deliveries/${id}/attempts`, method: 'GET' }),
+};
+
+export const codExtApi = {
+  collections: (params?: Record<string, any>) => paginated<any>({ url: '/cod/collections', method: 'GET', params }),
+  deposits: (params?: Record<string, any>) => paginated<any>({ url: '/cod/deposits', method: 'GET', params }),
+  reconciliations: (params?: Record<string, any>) => paginated<any>({ url: '/cod/reconciliation', method: 'GET', params }),
+  dailySummary: (params?: Record<string, any>) => request<any>({ url: '/cod/daily-summary', method: 'GET', params }),
+  riderCollections: (riderId: string) => request<any>({ url: `/cod/riders/${riderId}/collections`, method: 'GET' }),
+  handover: (riderId: string, data: any) => request<any>({ url: `/cod/riders/${riderId}/handover`, method: 'POST', data }),
+  confirmHandover: (id: string) => request<any>({ url: `/cod/handovers/${id}/confirm`, method: 'POST', data: {} }),
+  disputeHandover: (id: string, reason: string) => request<any>({ url: `/cod/handovers/${id}/dispute`, method: 'POST', data: { reason } }),
+  branchReconciliation: (branchId: string, params?: Record<string, any>) => request<any>({ url: `/cod/branches/${branchId}/reconciliation`, method: 'GET', params }),
+  verifyReconciliation: (id: string) => request<any>({ url: `/cod/reconciliation/${id}/verify`, method: 'POST', data: {} }),
+  closeReconciliation: (id: string) => request<any>({ url: `/cod/reconciliation/${id}/close`, method: 'POST', data: {} }),
+  merchantPayable: (merchantId: string, params?: Record<string, any>) => request<any>({ url: `/cod/merchants/${merchantId}/payable`, method: 'GET', params }),
+  calculateMerchantSettlement: (data: any) => request<any>({ url: '/cod/merchant-settlements/calculate', method: 'POST', data }),
+  createMerchantSettlement: (data: any) => request<any>({ url: '/cod/merchant-settlements', method: 'POST', data }),
+  approveMerchantSettlement: (id: string) => request<any>({ url: `/cod/merchant-settlements/${id}/approve`, method: 'POST', data: {} }),
+  payMerchantSettlement: (id: string, data?: any) => request<any>({ url: `/cod/merchant-settlements/${id}/pay`, method: 'POST', data: data || {} }),
+};
+
+export const hubExtApi = {
+  capacity: (id: string) => request<any>({ url: `/hubs/${id}/capacity`, method: 'GET' }),
+  updateCapacity: (id: string, capacity: number) => request<any>({ url: `/hubs/${id}/capacity`, method: 'PUT', data: { capacity } }),
+  reconciliation: (id: string, params?: Record<string, any>) => request<any>({ url: `/hubs/${id}/reconciliation`, method: 'GET', params }),
+  recordReconciliation: (id: string, data: any) => request<any>({ url: `/hubs/${id}/reconciliation`, method: 'POST', data }),
+};
+
+export const vehicleExtApi = {
+  trips: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/vehicles/${id}/trips`, method: 'GET', params }),
+  addTrip: (id: string, data: any) => request<any>({ url: `/vehicles/${id}/trips`, method: 'POST', data }),
+  updateTrip: (id: string, tripId: string, data: any) => request<any>({ url: `/vehicles/${id}/trips/${tripId}`, method: 'PATCH', data }),
+  fuel: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/vehicles/${id}/fuel`, method: 'GET', params }),
+  addFuel: (id: string, data: any) => request<any>({ url: `/vehicles/${id}/fuel`, method: 'POST', data }),
+  expenses: (id: string, params?: Record<string, any>) => paginated<any>({ url: `/vehicles/${id}/expenses`, method: 'GET', params }),
+  addExpense: (id: string, data: any) => request<any>({ url: `/vehicles/${id}/expenses`, method: 'POST', data }),
+  setExpenseStatus: (id: string, expenseId: string, status: string) => request<any>({ url: `/vehicles/${id}/expenses/${expenseId}/status`, method: 'PATCH', data: { status } }),
+};
+
+export const employeesApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/employees', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/employees/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/employees', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/employees/${id}`, method: 'PUT', data }),
+  archive: (id: string) => request<any>({ url: `/employees/${id}`, method: 'DELETE' }),
+  documents: (id: string) => request<any>({ url: `/employees/${id}/documents`, method: 'GET' }),
+  addDocument: (id: string, data: any) => request<any>({ url: `/employees/${id}/documents`, method: 'POST', data }),
+  branches: (id: string) => request<any>({ url: `/employees/${id}/branches`, method: 'GET' }),
+  assignBranch: (id: string, branchId: string) => request<any>({ url: `/employees/${id}/branches`, method: 'POST', data: { branchId } }),
+  removeBranch: (id: string, branchId: string) => request<any>({ url: `/employees/${id}/branches/${branchId}`, method: 'DELETE' }),
+};
+
+export const payrollApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/payroll', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/payroll/${id}`, method: 'GET' }),
+  generate: (data: any) => request<any>({ url: '/payroll', method: 'POST', data }),
+  approve: (id: string) => request<any>({ url: `/payroll/${id}/approve`, method: 'POST', data: {} }),
+  pay: (id: string, data?: any) => request<any>({ url: `/payroll/${id}/pay`, method: 'POST', data: data || {} }),
+};
+
+export const claimsExtApi = {
+  attachments: (id: string) => request<any>({ url: `/claims/${id}/attachments`, method: 'GET' }),
+  addAttachment: (id: string, data: any) => request<any>({ url: `/claims/${id}/attachments`, method: 'POST', data }),
+  history: (id: string) => request<any>({ url: `/claims/${id}/history`, method: 'GET' }),
+};
+
+export const slaApi = {
+  rules: (params?: Record<string, any>) => paginated<any>({ url: '/sla/rules', method: 'GET', params }),
+  createRule: (data: any) => request<any>({ url: '/sla/rules', method: 'POST', data }),
+  updateRule: (id: string, data: any) => request<any>({ url: `/sla/rules/${id}`, method: 'PUT', data }),
+  deleteRule: (id: string) => request<any>({ url: `/sla/rules/${id}`, method: 'DELETE' }),
+  violations: (params?: Record<string, any>) => paginated<any>({ url: '/sla/violations', method: 'GET', params }),
+  updateViolation: (id: string, data: any) => request<any>({ url: `/sla/violations/${id}/status`, method: 'PATCH', data }),
+  reports: () => request<any>({ url: '/sla/reports', method: 'GET' }),
+};
+
+export const fraudApi = {
+  rules: (params?: Record<string, any>) => paginated<any>({ url: '/fraud/rules', method: 'GET', params }),
+  createRule: (data: any) => request<any>({ url: '/fraud/rules', method: 'POST', data }),
+  updateRule: (id: string, data: any) => request<any>({ url: `/fraud/rules/${id}`, method: 'PUT', data }),
+  deleteRule: (id: string) => request<any>({ url: `/fraud/rules/${id}`, method: 'DELETE' }),
+  alerts: (params?: Record<string, any>) => paginated<any>({ url: '/fraud/alerts', method: 'GET', params }),
+  check: (data: any) => request<any>({ url: '/fraud/check', method: 'POST', data }),
+  investigate: (id: string, data: any) => request<any>({ url: `/fraud/${id}/investigate`, method: 'POST', data }),
+};
+
+export const inventoryApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/inventory', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/inventory/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/inventory', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/inventory/${id}`, method: 'PUT', data }),
+  deactivate: (id: string) => request<any>({ url: `/inventory/${id}`, method: 'DELETE' }),
+  adjustments: (params?: Record<string, any>) => paginated<any>({ url: '/inventory/adjustments', method: 'GET', params }),
+  adjust: (data: any) => request<any>({ url: '/inventory/adjustments', method: 'POST', data }),
+  reconciliations: (params?: Record<string, any>) => paginated<any>({ url: '/inventory/reconciliation', method: 'GET', params }),
+  reconcile: (data: any) => request<any>({ url: '/inventory/reconciliation', method: 'POST', data }),
+};
+
+export const developerApi = {
+  apiKeys: (params?: Record<string, any>) => paginated<any>({ url: '/developer/api-keys', method: 'GET', params }),
+  createApiKey: (data: any) => request<any>({ url: '/developer/api-keys', method: 'POST', data }),
+  revokeApiKey: (id: string) => request<any>({ url: `/developer/api-keys/${id}`, method: 'DELETE' }),
+  webhooks: (params?: Record<string, any>) => paginated<any>({ url: '/developer/webhooks', method: 'GET', params }),
+  getWebhook: (id: string) => request<any>({ url: `/developer/webhooks/${id}`, method: 'GET' }),
+  createWebhook: (data: any) => request<any>({ url: '/developer/webhooks', method: 'POST', data }),
+  updateWebhook: (id: string, data: any) => request<any>({ url: `/developer/webhooks/${id}`, method: 'PUT', data }),
+  deleteWebhook: (id: string) => request<any>({ url: `/developer/webhooks/${id}`, method: 'DELETE' }),
+  logs: (params?: Record<string, any>) => paginated<any>({ url: '/developer/logs', method: 'GET', params }),
+};
+
+export const securityApi = {
+  events: (params?: Record<string, any>) => paginated<any>({ url: '/security/events', method: 'GET', params }),
+  loginAttempts: (params?: Record<string, any>) => paginated<any>({ url: '/security/login-attempts', method: 'GET', params }),
+  revokeAll: (userId?: string) => request<any>({ url: '/security/sessions/revoke-all', method: 'POST', data: userId ? { userId } : {} }),
+};
+
+export const backupApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/backups', method: 'GET', params }),
+  create: (data: any) => request<any>({ url: '/backups', method: 'POST', data }),
+};
+
+export const jobsApi = {
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/jobs', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/jobs/${id}`, method: 'GET' }),
+  retry: (id: string) => request<any>({ url: `/jobs/${id}/retry`, method: 'POST', data: {} }),
+};
+
+export const systemOpsApi = {
+  queues: () => request<any>({ url: '/system/queues', method: 'GET' }),
+  errors: (params?: Record<string, any>) => paginated<any>({ url: '/system/errors', method: 'GET', params }),
+  resolveError: (id: string) => request<any>({ url: `/system/errors/${id}/resolve`, method: 'PATCH', data: {} }),
+};
+
+export const auditExtApi = {
+  getById: (id: string) => request<any>({ url: `/audit/${id}`, method: 'GET' }),
+  exportCsv: (params?: Record<string, any>) => api.get('/audit/export', { params, responseType: 'blob' }).then((r) => r.data as Blob),
+};
+
 export default api;

@@ -38,6 +38,16 @@ export const sidebarSections = [
     ],
   },
   {
+    label: 'Enterprise Finance',
+    items: [
+      { icon: 'HandCoins', label: 'COD Reconciliation', to: '/cod-reconciliation' },
+      { icon: 'GitBranch', label: 'Franchise Settlements', to: '/franchises' },
+      { icon: 'Users', label: 'Payroll', to: '/payroll', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+      { icon: 'Tags', label: 'Zones & Surcharges', to: '/zones-surcharges' },
+      { icon: 'Gauge', label: 'SLA & Fraud', to: '/sla-risk', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
+    ],
+  },
+  {
     label: 'Invoices',
     items: [
       { icon: 'FileText', label: 'All Invoices', to: '/invoices' },
@@ -111,4 +121,9 @@ export const protectedRoutes = [
   { path: '/rider-payments/withdrawals', label: 'Withdrawals', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
   { path: '/attendance', label: 'Attendance', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
   { path: '/security', label: 'Security', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+  { path: '/cod-reconciliation', label: 'COD Reconciliation', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+  { path: '/franchises', label: 'Franchise Settlements', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+  { path: '/payroll', label: 'Payroll', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+  { path: '/zones-surcharges', label: 'Zones & Surcharges', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT] },
+  { path: '/sla-risk', label: 'SLA & Fraud', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
 ];

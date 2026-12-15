@@ -2,12 +2,12 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@crosscart/auth';
 import { useIsAuthenticated, useAuthLoading } from '@crosscart/hooks';
-import { AppLayout, Spinner, Button, ErrorBoundary, SelfProfilePage } from '@crosscart/ui';
+import { AppLayout, Spinner, Button, ErrorBoundary, SelfProfilePage, NetworkPage, LogisticsToolsPage, InventoryPage, RiskPage } from '@crosscart/ui';
 import { UserRole } from '@crosscart/types';
 import {
   LayoutDashboard, Package, Truck, ScanLine,
   CalendarPlus, MapPin, ListOrdered, FileText, History, Settings,
-  RotateCcw, RefreshCw, CalendarCheck2,
+  RotateCcw, RefreshCw, CalendarCheck2, ArrowLeftRight, Wrench, Boxes, Gauge,
 } from 'lucide-react';
 import { sidebarSections } from './routes';
 
@@ -42,6 +42,10 @@ const iconMap: Record<string, React.ReactNode> = {
   RefreshCw: <RefreshCw className="h-5 w-5" />,
   CalendarCheck2: <CalendarCheck2 className="h-5 w-5" />,
   Settings: <Settings className="h-5 w-5" />,
+  ArrowLeftRight: <ArrowLeftRight className="h-5 w-5" />,
+  Wrench: <Wrench className="h-5 w-5" />,
+  Boxes: <Boxes className="h-5 w-5" />,
+  Gauge: <Gauge className="h-5 w-5" />,
 };
 
 const sidebarConfig = sidebarSections.map((section) => ({
@@ -116,6 +120,22 @@ function RoleGuard({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+function opsRoute(path: string, element: React.ReactNode) {
+  return (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <AuthGuard>
+          <OpsLayout>
+            <RoleGuard>{element}</RoleGuard>
+          </OpsLayout>
+        </AuthGuard>
+      }
+    />
+  );
 }
 
 function OpsLayout({ children }: { children: React.ReactNode }) {
@@ -327,6 +347,10 @@ export default function App() {
           </AuthGuard>
         }
       />
+      {opsRoute('/transfers', <NetworkPage initialTab="transfers" />)}
+      {opsRoute('/logistics-tools', <LogisticsToolsPage />)}
+      {opsRoute('/inventory', <InventoryPage />)}
+      {opsRoute('/risk', <RiskPage />)}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

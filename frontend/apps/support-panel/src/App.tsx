@@ -2,12 +2,12 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@crosscart/auth';
 import { useIsAuthenticated, useAuthLoading } from '@crosscart/hooks';
-import { AppLayout, Spinner, ErrorBoundary, SelfProfilePage } from '@crosscart/ui';
+import { AppLayout, Spinner, ErrorBoundary, SelfProfilePage, RiskPage, LogisticsToolsPage } from '@crosscart/ui';
 import { UserRole } from '@crosscart/types';
 import {
   LayoutDashboard, ClipboardList, AlertTriangle, ArrowUpCircle, BookOpen, BarChart3, MapPin,
   DollarSign, Percent, CreditCard, Truck, Wallet, Receipt, FileText, Search, CalendarCheck2,
-  Warehouse,
+  Warehouse, Gauge, Paperclip,
 } from 'lucide-react';
 import { sidebarSections } from './routes';
 
@@ -63,6 +63,8 @@ const iconMap: Record<string, React.ReactNode> = {
   Search: <Search className="h-5 w-5" />,
   CalendarCheck2: <CalendarCheck2 className="h-5 w-5" />,
   Warehouse: <Warehouse className="h-5 w-5" />,
+  Gauge: <Gauge className="h-5 w-5" />,
+  Paperclip: <Paperclip className="h-5 w-5" />,
 };
 
 const sidebarConfig = sidebarSections.map((section) => ({
@@ -145,6 +147,22 @@ function SupportLayout({ children }: { children: React.ReactNode }) {
       <RealtimeTickets />
       <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
     </AppLayout>
+  );
+}
+
+function supportRoute(path: string, element: React.ReactNode, roles: UserRole[] = SUPPORT_ROLES) {
+  return (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <AuthGuard>
+          <SupportLayout>
+            <RoleGuard allowedRoles={roles}>{element}</RoleGuard>
+          </SupportLayout>
+        </AuthGuard>
+      }
+    />
   );
 }
 
@@ -552,6 +570,8 @@ export default function App() {
           </AuthGuard>
         }
       />
+      {supportRoute('/risk', <RiskPage />)}
+      {supportRoute('/claim-tools', <LogisticsToolsPage initialTab="claims" />)}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

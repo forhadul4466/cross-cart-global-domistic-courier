@@ -43,6 +43,15 @@ export const sidebarSections = [
     ],
   },
   {
+    label: 'Enterprise',
+    items: [
+      { icon: 'ArrowLeftRight', label: 'Transfers', to: '/transfers' },
+      { icon: 'Wrench', label: 'Logistics Tools', to: '/logistics-tools' },
+      { icon: 'Boxes', label: 'Inventory', to: '/inventory' },
+      { icon: 'Gauge', label: 'SLA & Fraud', to: '/risk' },
+    ],
+  },
+  {
     label: 'Further',
     items: [
       { icon: 'CalendarCheck2', label: 'Attendance', to: '/attendance' },
@@ -65,4 +74,8 @@ export const protectedRoutes = [
   { path: '/returns/processing', label: 'Return Processing', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
   { path: '/attendance', label: 'Attendance', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
   { path: '/security', label: 'Security', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
+  { path: '/transfers', label: 'Transfers', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
+  { path: '/logistics-tools', label: 'Logistics Tools', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
+  { path: '/inventory', label: 'Inventory', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR] },
+  { path: '/risk', label: 'SLA & Fraud', roles: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.HUB_MANAGER] },
 ];

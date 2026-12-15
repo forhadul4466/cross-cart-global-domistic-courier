@@ -2,13 +2,14 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@crosscart/auth';
 import { useIsAuthenticated, useAuthLoading } from '@crosscart/hooks';
-import { AppLayout, Spinner, ErrorBoundary, SelfProfilePage } from '@crosscart/ui';
+import { AppLayout, Spinner, ErrorBoundary, SelfProfilePage, NetworkPage, CodReconPage, WorkforcePage, PricingExtPage, RiskPage } from '@crosscart/ui';
 import { UserRole } from '@crosscart/types';
 import {
   LayoutDashboard, Wallet, Clock, History, Send, ListChecks,
   Percent, Building2, Truck, FileText, FilePlus, BarChart3,
   Receipt, HandCoins, Banknote, BadgeDollarSign, RotateCcw, BookOpen, Settings,
   GitCompare, ShieldCheck, CalendarClock, AlertTriangle, CalendarCheck2,
+  GitBranch, Users, Tags, Gauge,
 } from 'lucide-react';
 import { sidebarSections } from './routes';
 import Dashboard from './pages/Dashboard';
@@ -68,6 +69,10 @@ const iconMap: Record<string, React.ReactNode> = {
   CalendarClock: <CalendarClock className="h-5 w-5" />,
   AlertTriangle: <AlertTriangle className="h-5 w-5" />,
   CalendarCheck2: <CalendarCheck2 className="h-5 w-5" />,
+  GitBranch: <GitBranch className="h-5 w-5" />,
+  Users: <Users className="h-5 w-5" />,
+  Tags: <Tags className="h-5 w-5" />,
+  Gauge: <Gauge className="h-5 w-5" />,
 };
 
 const sidebarConfig = sidebarSections.map((section) => ({
@@ -187,6 +192,11 @@ export default function App() {
       <Route path="/rider-payments/withdrawals" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><RiderWithdrawals /></RoleGuard></FinanceLayout></AuthGuard>} />
       <Route path="/attendance" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><Attendance /></RoleGuard></FinanceLayout></AuthGuard>} />
       <Route path="/security" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><Security /></RoleGuard></FinanceLayout></AuthGuard>} />
+      <Route path="/cod-reconciliation" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><CodReconPage /></RoleGuard></FinanceLayout></AuthGuard>} />
+      <Route path="/franchises" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><NetworkPage initialTab="franchises" /></RoleGuard></FinanceLayout></AuthGuard>} />
+      <Route path="/payroll" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><WorkforcePage initialTab="payroll" /></RoleGuard></FinanceLayout></AuthGuard>} />
+      <Route path="/zones-surcharges" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><PricingExtPage /></RoleGuard></FinanceLayout></AuthGuard>} />
+      <Route path="/sla-risk" element={<AuthGuard><FinanceLayout><RoleGuard allowedRoles={financeRoles}><RiskPage /></RoleGuard></FinanceLayout></AuthGuard>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

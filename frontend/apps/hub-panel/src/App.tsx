@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@crosscart/auth';
 import { useIsAuthenticated, useAuthLoading } from '@crosscart/hooks';
-import { AppLayout, Spinner, SelfProfilePage } from '@crosscart/ui';
+import { AppLayout, Spinner, SelfProfilePage, NetworkPage, LogisticsToolsPage } from '@crosscart/ui';
 import { UserRole } from '@crosscart/types';
 import {
   LayoutDashboard, ScanLine, ArrowDownToLine, ArrowUpFromLine, Package,
@@ -104,6 +104,22 @@ function RoleGuard({ children, allowedRoles }: { children: React.ReactNode; allo
   if (!user) return null;
   if (allowedRoles.includes(user.role)) return <>{children}</>;
   return <Navigate to="/dashboard" replace />;
+}
+
+function hubEnterpriseRoute(path: string, element: React.ReactNode) {
+  return (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <AuthGuard>
+          <HubLayout>
+            <RoleGuard allowedRoles={HUB_STAFF}>{element}</RoleGuard>
+          </HubLayout>
+        </AuthGuard>
+      }
+    />
+  );
 }
 
 function HubLayout({ children }: { children: React.ReactNode }) {
@@ -441,6 +457,8 @@ export default function App() {
           </AuthGuard>
         }
       />
+      {hubEnterpriseRoute('/transfers', <NetworkPage initialTab="transfers" />)}
+      {hubEnterpriseRoute('/hub-ops', <LogisticsToolsPage initialTab="hub" />)}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

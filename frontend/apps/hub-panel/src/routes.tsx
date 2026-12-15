@@ -39,11 +39,13 @@ export const sidebarSections = [
     items: [
       { icon: 'ArrowDownToDot', label: 'Incoming Transfers', to: '/transfers/incoming' },
       { icon: 'ArrowUpFromDot', label: 'Outgoing Transfers', to: '/transfers/outgoing' },
+      { icon: 'Truck', label: 'Transfer Desk', to: '/transfers' },
     ],
   },
   {
     label: 'Reports',
     items: [
+      { icon: 'PackageSearch', label: 'Hub Capacity & Count', to: '/hub-ops' },
       { icon: 'BarChart3', label: 'Hub Reports', to: '/reports' },
       { icon: 'Wallet', label: 'COD / Finance', to: '/finance' },
       { icon: 'PackageSearch', label: 'Deliveries', to: '/deliveries' },
@@ -81,6 +83,8 @@ export const protectedRoutes = [
   { path: '/manifests', label: 'Manifests', roles: hubRoles },
   { path: '/transfers/incoming', label: 'Incoming Transfers', roles: hubRoles },
   { path: '/transfers/outgoing', label: 'Outgoing Transfers', roles: hubRoles },
+  { path: '/transfers', label: 'Transfer Desk', roles: hubRoles },
+  { path: '/hub-ops', label: 'Hub Capacity & Count', roles: hubRoles },
   { path: '/reports', label: 'Hub Reports', roles: hubRoles },
   { path: '/finance', label: 'COD / Finance', roles: hubRoles },
   { path: '/deliveries', label: 'Deliveries', roles: hubRoles },

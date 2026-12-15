@@ -28,6 +28,24 @@ export const sidebarSections = [
     ],
   },
   {
+    label: 'Enterprise',
+    items: [
+      { icon: 'Network', label: 'Organizations', to: '/organizations' },
+      { icon: 'GitBranch', label: 'Franchises', to: '/franchises' },
+      { icon: 'Building2', label: 'Branches', to: '/branches' },
+      { icon: 'ArrowLeftRight', label: 'Transfers', to: '/transfers' },
+      { icon: 'ShieldCheck', label: 'Roles & Permissions', to: '/access' },
+      { icon: 'HandCoins', label: 'COD Reconciliation', to: '/cod-reconciliation' },
+      { icon: 'Users', label: 'Workforce & Payroll', to: '/workforce' },
+      { icon: 'Gauge', label: 'SLA & Fraud', to: '/risk' },
+      { icon: 'Boxes', label: 'Inventory', to: '/inventory' },
+      { icon: 'Tags', label: 'Zones & Surcharges', to: '/pricing-ext' },
+      { icon: 'Wrench', label: 'Logistics Tools', to: '/logistics-tools' },
+      { icon: 'KeyRound', label: 'Developer', to: '/developer' },
+      { icon: 'Server', label: 'System Operations', to: '/system-ops' },
+    ],
+  },
+  {
     label: 'Logistics',
     items: [
       { icon: 'Package', label: 'Parcels', to: '/parcels' },
