@@ -56,7 +56,7 @@ export class RateEngine {
         isActive: true,
         weightMin: { $lte: billableWeight },
         weightMax: { $gte: billableWeight },
-      }).sort({ priority: 1 }).lean();
+      }).sort({ source: -1, priority: 1 }).lean();
       if (mp) {
         const p = mp as any;
         baseRate = p.basePrice;

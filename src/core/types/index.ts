@@ -15,6 +15,10 @@ export enum UserRole {
   SUPPORT_AGENT = 'SUPPORT_AGENT',
   PICKUP_SHOP_MANAGER = 'PICKUP_SHOP_MANAGER',
   PICKUP_SHOP_STAFF = 'PICKUP_SHOP_STAFF',
+  ORGANIZATION_ADMIN = 'ORGANIZATION_ADMIN',
+  FRANCHISE_ADMIN = 'FRANCHISE_ADMIN',
+  BRANCH_MANAGER = 'BRANCH_MANAGER',
+  OPERATIONS_MANAGER = 'OPERATIONS_MANAGER',
 }
 
 export enum ParcelStatus {
@@ -187,6 +191,10 @@ export interface JwtPayload {
   merchantId?: UUID;
   hubId?: UUID;
   pickupShopId?: UUID;
+  organizationId?: UUID;
+  franchiseId?: UUID;
+  branchId?: UUID;
+  scope?: string;
   permissions: string[];
   iat?: number;
   exp?: number;
@@ -198,5 +206,9 @@ export interface AuthUser {
   merchantId?: UUID;
   hubId?: UUID;
   pickupShopId?: UUID;
+  organizationId?: UUID;
+  franchiseId?: UUID;
+  branchId?: UUID;
+  scope?: string;
   permissions: string[];
 }

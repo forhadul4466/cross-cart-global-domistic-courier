@@ -47,7 +47,7 @@ export const createParcelSchema = z.object({
   insuranceValue: z.number().optional(),
   priority: z.enum(['STANDARD', 'EXPRESS', 'SAME_DAY', 'SCHEDULED']).optional(),
   deliveryNote: z.string().max(500).optional(),
-  paymentMethod: z.enum(['COD', 'ONLINE', 'WALLET', 'BANK_TRANSFER']).optional(),
+  paymentMethod: z.enum(['COD', 'ONLINE', 'WALLET', 'CREDIT', 'BANK_TRANSFER']).optional(),
   // Parcel-level locker booking (origin sender drop + destination recipient pickup).
   lockerMode: z.enum(['NONE', 'ORIGIN_ONLY', 'DESTINATION_ONLY', 'BOTH']).optional(),
   originLockerId: z.string().uuid().optional(),

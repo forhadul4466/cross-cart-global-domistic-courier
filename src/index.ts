@@ -54,6 +54,7 @@ import { auditRoutes } from '@modules/audit/routes/index.js';
 import { returnsRoutes } from '@modules/returns/routes/index.js';
 import { claimsRoutes } from '@modules/claims/routes/index.js';
 import { vehiclesRoutes } from '@modules/vehicles/routes/index.js';
+import { contractsRoutes } from '@modules/contracts/routes/index.js';
 import { paymentsRoutes } from '@modules/payments/routes/index.js';
 import { uploadRoutes, localUploadRoutes } from '@modules/upload/routes/index.js';
 import { publicSiteRoutes, adminSiteRoutes } from '@modules/public/routes/index.js';
@@ -76,6 +77,31 @@ import { opsRoutes } from '@modules/ops/routes/index.js';
 import { automationRoutes } from '@modules/automation/routes/index.js';
 import { systemRoutes } from '@modules/system/routes/index.js';
 import { appRoutes } from '@modules/app/routes/index.js';
+import { accessRoutes } from '@modules/roles/routes/index.js';
+import { organizationRoutes } from '@modules/organization/routes/index.js';
+import { franchiseRoutes } from '@modules/franchise/routes/index.js';
+import { branchRoutes } from '@modules/branch/routes/index.js';
+import { transferRoutes } from '@modules/transfer/routes/index.js';
+import { pricingExtensionRoutes } from '@modules/pricing/routes/extension.routes.js';
+import { parcelOperationalRoutes } from '@modules/parcel/routes/operational.routes.js';
+import { deliveryExtensionRoutes } from '@modules/delivery/routes/extension.routes.js';
+import { codExtensionRoutes } from '@modules/cod/routes/extension.routes.js';
+import { hubExtensionRoutes } from '@modules/hub/routes/extension.routes.js';
+import { vehicleExtensionRoutes } from '@modules/vehicles/routes/extension.routes.js';
+import { employeeRoutes, payrollRoutes } from '@modules/hr/routes/index.js';
+import { claimExtensionRoutes } from '@modules/claims/routes/extension.routes.js';
+import { slaRoutes, fraudRoutes } from '@modules/risk/routes/index.js';
+import { inventoryRoutes } from '@modules/inventory/routes/index.js';
+import { developerRoutes } from '@modules/developer/routes/index.js';
+import {
+  auditExtensionRoutes,
+  backupRoutes,
+  healthAliasRoutes,
+  jobRoutes,
+  securityRoutes,
+  systemOpsRoutes,
+} from '@modules/security/routes/index.js';
+import { SystemErrorLog } from '@dbmodels/enterprise.models.js';
 
 export async function buildApp() {
   // Tests (and any embedder calling buildApp directly) do not run start(), so
@@ -141,7 +167,9 @@ export async function buildApp() {
     // Keep health checks and static asset probes out of the limiter.
     allowList: (request) => {
       const path = request.url.split('?')[0];
-      return path === '/health' || path === '/ready' || path === '/live' || path === '/metrics';
+      return path === '/health' || path === '/ready' || path === '/live' || path === '/metrics'
+        || path === '/health/live' || path === '/health/ready'
+        || path === '/api/v1/health/live' || path === '/api/v1/health/ready';
     },
     // Prefer the API key (merchant integrations) over IP for attribution.
     keyGenerator: (request) => {
@@ -217,6 +245,20 @@ export async function buildApp() {
       { name: 'COD', description: 'Cash on Delivery collection, deposits & settlements' },
       { name: 'Settlement', description: 'Merchant & rider settlements, commissions & invoices' },
       { name: 'SMS', description: 'Transactional SMS delivery, logs & device push tokens' },
+      { name: 'Organizations', description: 'Organization hierarchy and financial summary' },
+      { name: 'Franchises', description: 'Franchise onboarding, branches, commissions, settlements, ledger & performance' },
+      { name: 'Branches', description: 'Branch management, staff, riders, parcels, COD, ledger & working hours' },
+      { name: 'Transfers', description: 'Inter-branch and hub parcel transfers with manifests and discrepancy handling' },
+      { name: 'Access', description: 'Scoped roles, permission catalog and user-role assignments' },
+      { name: 'Employees', description: 'Employee records, documents and branch assignments' },
+      { name: 'Payroll', description: 'Payroll generation, approval and payment' },
+      { name: 'SLA', description: 'SLA rules, violations and compliance reports' },
+      { name: 'Fraud', description: 'Fraud rules, alerts and investigations' },
+      { name: 'Inventory', description: 'Parcel supplies stock, adjustments and reconciliation' },
+      { name: 'Developer', description: 'Merchant API keys, webhooks and delivery logs' },
+      { name: 'Security', description: 'Security events, login attempts and session control' },
+      { name: 'Backups', description: 'Backup requests and history' },
+      { name: 'Jobs', description: 'Background job status and retries' },
     ],
 
     servers: [
@@ -296,6 +338,19 @@ export async function buildApp() {
   // Error handler — consistent error shape with requestId correlation
   app.setErrorHandler((error: any, request, reply) => {
     logger.error({ error: error.message, stack: error.stack, url: request.url, requestId: request.id }, 'Unhandled error');
+    const statusCode = Number(error?.statusCode || error?.status || 500);
+    if (statusCode >= 500) {
+      void SystemErrorLog.create({
+        method: request.method,
+        url: request.url,
+        statusCode,
+        message: error?.message || 'Internal server error',
+        stack: error?.stack,
+        requestId: request.id,
+        userId: (request as any).user?.id,
+        metadata: { code: error?.code },
+      }).catch(() => undefined);
+    }
     handleError(reply, error, request.id);
   });
 
@@ -352,6 +407,10 @@ export async function buildApp() {
     reply.type('text/plain; version=0.0.4; charset=utf-8').send(metrics.render());
   });
 
+  // Health aliases: /health/live, /health/ready and /api/v1/health/*
+  await app.register(healthAliasRoutes, { prefix: '/health' });
+  await app.register(healthAliasRoutes, { prefix: '/api/v1/health' });
+
   // Register module routes
   // Routes are served under /api/v1 (and /api/v2 when API_DEFAULT_VERSION=v2).
   // Versioned registration keeps v1 as the stable default; v2 shares the same
@@ -360,11 +419,17 @@ export async function buildApp() {
   await app.register(userRoutes, { prefix: '/api/v1/users' });
   await app.register(merchantRoutes, { prefix: '/api/v1/merchants' });
   await app.register(publicParcelRoutes, { prefix: '/api/v1/parcels' });
+  await app.register(parcelOperationalRoutes, { prefix: '/api/v1/parcels' });
+  await app.register(parcelOperationalRoutes, { prefix: '/api/v1/parcel' });
   await app.register(parcelRoutes, { prefix: '/api/v1/parcels' });
   await app.register(riderRoutes, { prefix: '/api/v1/riders' });
   await app.register(attendanceRoutes, { prefix: '/api/v1/attendance' });
   await app.register(pickupRoutes, { prefix: '/api/v1/pickups' });
+  await app.register(deliveryExtensionRoutes, { prefix: '/api/v1/deliveries' });
+  await app.register(deliveryExtensionRoutes, { prefix: '/api/v1/delivery' });
   await app.register(deliveryRoutes, { prefix: '/api/v1/deliveries' });
+  await app.register(hubExtensionRoutes, { prefix: '/api/v1/hubs' });
+  await app.register(hubExtensionRoutes, { prefix: '/api/v1/hub' });
   await app.register(hubRoutes, { prefix: '/api/v1/hubs' });
   await app.register(lockerRoutes, { prefix: '/api/v1/lockers' });
   await app.register(lockerKioskRoutes, { prefix: '/api/v1/locker-kiosk' });
@@ -374,15 +439,20 @@ export async function buildApp() {
   await app.register(supportRoutes, { prefix: '/api/v1/support' });
   await app.register(notificationRoutes, { prefix: '/api/v1/notifications' });
   await app.register(reportingRoutes, { prefix: '/api/v1/reports' });
+  await app.register(pricingExtensionRoutes, { prefix: '/api/v1/pricing' });
   await app.register(pricingRoutes, { prefix: '/api/v1/pricing' });
   await app.register(routeRoutes, { prefix: '/api/v1/routes' });
   await app.register(customerRoutes, { prefix: '/api/v1/customer' });
   await app.register(publicSettingsRoutes, { prefix: '/api/v1/settings' });
   await app.register(settingsRoutes, { prefix: '/api/v1/settings' });
+  await app.register(auditExtensionRoutes, { prefix: '/api/v1/audit' });
   await app.register(auditRoutes, { prefix: '/api/v1/audit' });
   await app.register(returnsRoutes, { prefix: '/api/v1/returns' });
+  await app.register(claimExtensionRoutes, { prefix: '/api/v1/claims' });
   await app.register(claimsRoutes, { prefix: '/api/v1/claims' });
+  await app.register(vehicleExtensionRoutes, { prefix: '/api/v1/vehicles' });
   await app.register(vehiclesRoutes, { prefix: '/api/v1/vehicles' });
+  await app.register(contractsRoutes, { prefix: '/api/v1/contracts' });
   await app.register(paymentsRoutes, { prefix: '/api/v1/payments' });
   await app.register(uploadRoutes, { prefix: '/api/v1/uploads' });
   await app.register(localUploadRoutes, { prefix: '/uploads' });
@@ -391,6 +461,7 @@ export async function buildApp() {
   await app.register(publicAddressRoutes, { prefix: '/api/v1/address' });
   await app.register(addressRoutes, { prefix: '/api/v1/address' });
   await app.register(webhookRoutes, { prefix: '/api/v1/webhooks' });
+  await app.register(codExtensionRoutes, { prefix: '/api/v1/cod' });
   await app.register(codRoutes, { prefix: '/api/v1/cod' });
   await app.register(settlementRoutes, { prefix: '/api/v1/settlements' });
   await app.register(exceptionRoutes, { prefix: '/api/v1/exceptions' });
@@ -410,6 +481,23 @@ export async function buildApp() {
   await app.register(automationRoutes, { prefix: '/api/v1/automations' });
   await app.register(systemRoutes, { prefix: '/api/v1/system' });
   await app.register(appRoutes, { prefix: '/api/v1/app' });
+
+  // Enterprise network, access, back-office and security modules.
+  await app.register(accessRoutes, { prefix: '/api/v1' });
+  await app.register(organizationRoutes, { prefix: '/api/v1/organizations' });
+  await app.register(franchiseRoutes, { prefix: '/api/v1/franchises' });
+  await app.register(branchRoutes, { prefix: '/api/v1/branches' });
+  await app.register(transferRoutes, { prefix: '/api/v1/transfers' });
+  await app.register(employeeRoutes, { prefix: '/api/v1/employees' });
+  await app.register(payrollRoutes, { prefix: '/api/v1/payroll' });
+  await app.register(slaRoutes, { prefix: '/api/v1/sla' });
+  await app.register(fraudRoutes, { prefix: '/api/v1/fraud' });
+  await app.register(inventoryRoutes, { prefix: '/api/v1/inventory' });
+  await app.register(developerRoutes, { prefix: '/api/v1/developer' });
+  await app.register(securityRoutes, { prefix: '/api/v1/security' });
+  await app.register(backupRoutes, { prefix: '/api/v1/backups' });
+  await app.register(jobRoutes, { prefix: '/api/v1/jobs' });
+  await app.register(systemOpsRoutes, { prefix: '/api/v1/system' });
 
   // AuthService signs tokens through the app's @fastify/jwt instance. Expose
   // the built app so tests that call buildApp() directly (and the production

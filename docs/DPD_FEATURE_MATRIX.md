@@ -16,7 +16,7 @@ Status legend:
 | # | Capability | Status | Where / notes |
 |---|---|---|---|
 | 1 | Admin dashboard & command centre | Live | Operations panel command centre + admin dashboard, KPI cards, SLA/exceptions, today snapshot. Map view remains partial. |
-| 2 | Customer & account management | Partial | Customers, merchants, KYC, stores, staff, wallets, credit-like COD limit. Missing: contracts, account hierarchy/credit terms, rate-card assignment, CRM history. |
+| 2 | Customer & account management | **Added** | Customers, merchants, KYC, stores, staff, wallets, parent merchant/account manager. **Added:** merchant contracts (payment terms, volume commitment, auto-renew, renewal/termination), credit limits with exposure/available/hold control, customer rate cards synced into merchant pricing, and CRM activity history. |
 | 3 | Product, service & pricing | Partial | Services, zones, weight/dimension bands, surcharges, quote engine, audience pricing, VAT, merchant charge rules. Missing: promotions, approval workflow for overrides, price versioning. |
 | 4 | Shipment / order management | Live | Create/edit/cancel, bulk CSV/XLSX, labels, barcode, merge/split, hold via status, redirect, returns, tracking, attachments. Customs/dangerous-goods fields remain partial. |
 | 5 | Collection management | Partial → **Added** | One-off pickup, rider manifest, failed attempts, charges, bulk scheduling. **Added:** recurring daily/weekly/monthly pickup schedules with scheduler-generated pickup requests. |
@@ -99,21 +99,44 @@ Status legend:
 - UI: customer portal Settings → Delivery preferences; customer mobile
   Profile → Delivery preferences.
 
+### 3. Merchant contracts, credit limits and customer rate cards
+
+- Models: `MerchantContract` (payment terms, billing cycle, credit limit,
+  volume commitment, discount, rate-card link, signed/terminated dates),
+  `RateCard` (zone/weight rules, discount, minimum charge) and `CrmActivity`
+  (call/email/meeting/note/complaint/follow-up with outcome and follow-up date).
+  `Merchant` gains `creditHold`, `creditHoldReason`, `parentMerchantId` and
+  `accountManagerId`.
+- API: `/api/v1/contracts` CRUD, status change, renewal and stats;
+  `/contracts/rate-cards` CRUD/archive/duplicate; `/contracts/merchants/:id/credit`
+  and `credit-hold`; `/contracts/merchants/:id/crm` and `/contracts/crm/:id`;
+  `/contracts/me/contracts` and `/contracts/me/credit` for merchants.
+- Credit: a `CREDIT` parcel payment method is gated on an active contract, a
+  positive limit, no hold and available credit. Exposure = unpaid invoices
+  (`PENDING`/`SENT`/`OVERDUE`) + unbilled credit-booked parcels. Approved
+  bookings are stored as `PENDING_INVOICE` with `creditContractId`.
+- Pricing: activating a contract syncs its rate card rules into
+  `MerchantPricing` (with `basePrice * (1 - discountPct/100)` and `minCharge`
+  floor), so quotes and bookings keep the existing pricing path. Contract rows
+  are tagged `source: RATE_CARD`; terminating, expiring or archiving the card
+  removes them, while manual merchant pricing is preserved.
+- UI: admin `/contracts` page (contracts + rate cards, credit panel, holds) and
+  merchant-detail tabs; merchant portal `/contracts`; merchant mobile
+  Wallet → Contract & credit.
+
 ## Next implementation order
 
-1. **Contracts, credit limits and customer rate cards** — account hierarchy,
-   payment terms, contract volume, customer-specific tariff, credit hold.
-2. **Pricing governance** — promotions, manual override approval, price
+1. **Pricing governance** — promotions, manual override approval, price
    versioning/audit.
-3. **Customs/international** — HS codes, origin, commercial invoice, duty/tax,
+2. **Customs/international** — HS codes, origin, commercial invoice, duty/tax,
    dangerous goods, broker/customs status.
-4. **Driver shifts/training/equipment** — rosters, certifications, issue logs.
-5. **Control tower v2** — live map, drag-and-drop reassignment, weather/traffic,
+3. **Driver shifts/training/equipment** — rosters, certifications, issue logs.
+4. **Control tower v2** — live map, drag-and-drop reassignment, weather/traffic,
    driver chat.
-6. **Sustainability** — CO2 per parcel/route, EV fleet, customer carbon report.
-7. **Forecasting/capacity** — volume forecast, depot/staff/vehicle planning,
+5. **Sustainability** — CO2 per parcel/route, EV fleet, customer carbon report.
+6. **Forecasting/capacity** — volume forecast, depot/staff/vehicle planning,
    peak-season scenarios.
-8. **Integrations** — Shopify/WooCommerce/Magento/Amazon/eBay, accounting
+7. **Integrations** — Shopify/WooCommerce/Magento/Amazon/eBay, accounting
    exports, telematics, label printers.
-9. **Compliance** — DSAR workflow, consent register, retention policies,
+8. **Compliance** — DSAR workflow, consent register, retention policies,
    segregation-of-duties reporting.

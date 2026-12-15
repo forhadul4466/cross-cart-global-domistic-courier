@@ -65,6 +65,10 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       merchantId: payload.merchantId,
       hubId: payload.hubId,
       pickupShopId: payload.pickupShopId,
+      organizationId: payload.organizationId,
+      franchiseId: payload.franchiseId,
+      branchId: payload.branchId,
+      scope: payload.scope,
       permissions: payload.permissions,
     };
   } catch (error) {

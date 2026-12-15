@@ -214,6 +214,30 @@ Booking forms now show the receiver's history before a parcel is created:
 - Customer web Settings and customer mobile Profile expose the editor.
 - See `docs/DPD_FEATURE_MATRIX.md` for the full requested-feature mapping.
 
+## 2k. Merchant contracts, credit and CRM — completed
+
+- `MerchantContract`, `RateCard` and `CrmActivity` models; merchant credit
+  fields (`creditHold`, `creditHoldReason`, `parentMerchantId`,
+  `accountManagerId`).
+- API: `/api/v1/contracts` CRUD/status/renew/stats, rate-card CRUD/archive/
+  duplicate, merchant credit summary and hold control, CRM timeline, and
+  merchant self-service `/contracts/me/*`.
+- `CREDIT` is now a parcel payment method, gated in the booking transaction by
+  the merchant's contract, credit limit, hold flag and exposure (unpaid
+  invoices + unbilled credit parcels). Approved bookings use
+  `deliveryChargePaymentMethod: 'CREDIT'`, `deliveryChargeStatus:
+  'PENDING_INVOICE'` and `creditContractId`.
+- Active contracts sync their rate card into `MerchantPricing`, applying the
+  card/contract discount and minimum charge, so existing quote and booking
+  pricing picks it up unchanged. Synced rows are tagged `source: RATE_CARD`;
+  termination, expiry or card archival removes them and leaves manual pricing
+  intact.
+- UI: admin Contracts & Credit page, merchant-detail Contract/CRM tabs,
+  merchant portal `/contracts`, merchant mobile Contract & credit screen.
+- Tests: `tests/integration/contracts-credit.test.ts` (contract activation and
+  pricing sync, credit booking, limit breach, credit hold, CRM, RBAC).
+- See `docs/DPD_FEATURE_MATRIX.md` for the full requested-feature mapping.
+
 ## 3. API surface already available
 
 ### Identity & accounts
@@ -221,6 +245,9 @@ Booking forms now show the receiver's history before a parcel is created:
 - Auth login/refresh/logout/me, OTP, password reset, sessions, 2FA.
 - Users CRUD, roles, granular permissions, activity.
 - Customer/merchant/rider profiles, KYC documents, stores, staff, wallet.
+- Merchant contracts create/list/detail/update/status/renew/stats, rate-card
+  create/list/update/archive/duplicate, merchant credit summary/hold control,
+  CRM activity create/update/timeline, merchant self-service contracts/credit.
 
 ### Parcel & delivery
 

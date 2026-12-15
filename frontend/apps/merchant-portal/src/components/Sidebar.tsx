@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@crosscart/utils';
 import {
-  LayoutDashboard, Package, Truck, Wallet, TrendingUp, Calculator, FileText, LifeBuoy, Settings, Plus, Boxes, X, Bell, MapPin, Clock, Store, Users, RotateCcw, PlugZap, Inbox, CalendarClock, BookUser, ClipboardList, FileWarning,
+  LayoutDashboard, Package, Truck, Wallet, TrendingUp, Calculator, FileText, LifeBuoy, Settings, Plus, Boxes, X, Bell, MapPin, Clock, Store, Users, RotateCcw, PlugZap, Inbox, CalendarClock, BookUser, ClipboardList, FileWarning, FileSignature,
   type LucideIcon,
 } from 'lucide-react';
 import { useMerchantVerification } from './useMerchantVerification';
@@ -49,6 +49,7 @@ const navSections: NavSection[] = [
       { href: '/wallet', label: 'Wallet', icon: Wallet },
       { href: '/earnings', label: 'Earnings', icon: TrendingUp },
       { href: '/invoices', label: 'Invoices', icon: FileText },
+      { href: '/contracts', label: 'Contract & Credit', icon: FileSignature },
     ],
   },
   {

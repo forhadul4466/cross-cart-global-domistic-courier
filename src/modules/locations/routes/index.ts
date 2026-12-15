@@ -5,6 +5,13 @@ import { UserRole } from '@core/types/index.js';
 import { ok, str } from '@core/utils/swagger.js';
 
 export async function locationRoutes(app: FastifyInstance) {
+  // Compatibility surface: `/api/v1/address` is the canonical location module
+  // (hierarchy, autocomplete, postal codes, zones and service points).
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('X-API-Canonical', '/api/v1/address');
+    reply.header('Deprecation', 'true');
+    return payload;
+  });
   // Public
   app.get('/all', { schema: { tags: ['Locations'], summary: 'All locations' } }, locationController.getAll.bind(locationController));
   app.get('/search', { schema: { tags: ['Locations'], summary: 'Smart address search' } }, locationController.searchAddress.bind(locationController));

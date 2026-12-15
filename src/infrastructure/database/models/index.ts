@@ -37,6 +37,12 @@ export const UserRole = {
   FINANCE_AGENT: 'FINANCE_AGENT',
   SUPPORT_MANAGER: 'SUPPORT_MANAGER',
   SUPPORT_AGENT: 'SUPPORT_AGENT',
+  PICKUP_SHOP_MANAGER: 'PICKUP_SHOP_MANAGER',
+  PICKUP_SHOP_STAFF: 'PICKUP_SHOP_STAFF',
+  ORGANIZATION_ADMIN: 'ORGANIZATION_ADMIN',
+  FRANCHISE_ADMIN: 'FRANCHISE_ADMIN',
+  BRANCH_MANAGER: 'BRANCH_MANAGER',
+  OPERATIONS_MANAGER: 'OPERATIONS_MANAGER',
 } as const;
 export const ParcelStatus = {
   CREATED: 'CREATED',
@@ -233,6 +239,10 @@ export interface IUser extends Document<any> {
   language?: 'en' | 'bn';
   merchantId?: string;
   hubId?: string;
+  organizationId?: string;
+  franchiseId?: string;
+  branchId?: string;
+  scope?: string;
   /** Pickup shop this user belongs to (PICKUP_SHOP_MANAGER / PICKUP_SHOP_STAFF). */
   pickupShopId?: string;
   /** Set when the user closes their own account. PII is anonymized in place. */
@@ -277,6 +287,10 @@ const UserSchema = new Schema<IUser>(
     language: { type: String, enum: ['en', 'bn'], default: 'en' },
     merchantId: String,
     hubId: String,
+    organizationId: String,
+    franchiseId: String,
+    branchId: String,
+    scope: String,
     pickupShopId: String,
     deletedAt: Date,
     notificationPreferences: {
@@ -468,6 +482,13 @@ export interface IMerchant extends Document<any> {
   isActive: boolean;
   codEnabled: boolean;
   codLimit?: number;
+  /** Commercial credit hold — blocks CREDIT bookings until finance clears it. */
+  creditHold?: boolean;
+  creditHoldReason?: string;
+  /** Parent account for multi-brand / group hierarchies. */
+  parentMerchantId?: string;
+  /** Internal account manager (User) owning the relationship. */
+  accountManagerId?: string;
   deletedAt?: Date;
 }
 const MerchantSchema = new Schema<IMerchant>(
@@ -499,6 +520,10 @@ const MerchantSchema = new Schema<IMerchant>(
     isActive: { type: Boolean, default: true },
     codEnabled: { type: Boolean, default: true },
     codLimit: Number,
+    creditHold: { type: Boolean, default: false },
+    creditHoldReason: String,
+    parentMerchantId: { ...ref('Merchant') },
+    accountManagerId: { ...ref('User') },
     deletedAt: Date,
   },
   { timestamps: true, collection: 'merchants' },
@@ -564,6 +589,9 @@ export interface IMerchantPricing extends Document<any> {
   codFeePct?: number;
   isActive: boolean;
   priority: number;
+  /** `RATE_CARD` rows are managed by contract activation and removed on termination. */
+  source?: 'MANUAL' | 'RATE_CARD';
+  rateCardId?: string;
 }
 const MerchantPricingSchema = new Schema<IMerchantPricing>(
   {
@@ -577,11 +605,184 @@ const MerchantPricingSchema = new Schema<IMerchantPricing>(
     codFeePct: Number,
     isActive: { type: Boolean, default: true },
     priority: { type: Number, default: 0 },
+    source: { type: String, enum: ['MANUAL', 'RATE_CARD'], default: 'MANUAL' },
+    rateCardId: String,
   },
   { timestamps: true, collection: 'merchant_pricing' },
 );
 MerchantPricingSchema.index({ merchantId: 1, zoneType: 1, isActive: 1 });
 export const MerchantPricing = mongoose.model<IMerchantPricing>('MerchantPricing', MerchantPricingSchema);
+
+/**
+ * Reusable commercial rate card. A rate card groups zone/weight-band prices
+ * that can be attached to a merchant contract; activating a contract syncs
+ * the rules into `MerchantPricing`, which the quote/booking engine already
+ * consumes — one pricing path, no parallel calculation.
+ */
+export interface IRateCardRule {
+  zoneType: string;
+  weightMin: number;
+  weightMax: number;
+  basePrice: number;
+  additionalWeightPrice?: number;
+  codFeePct?: number;
+  priority?: number;
+}
+
+export interface IRateCard extends Document<any> {
+  _id: string;
+  name: string;
+  description?: string;
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+  effectiveFrom?: Date;
+  effectiveTo?: Date;
+  currency: string;
+  discountPct?: number;
+  minCharge?: number;
+  rules: IRateCardRule[];
+  createdBy?: string;
+  updatedBy?: string;
+}
+
+const RateCardRuleSchema = new Schema<IRateCardRule>(
+  {
+    zoneType: { type: String, required: true },
+    weightMin: { type: Number, required: true, default: 0 },
+    weightMax: { type: Number, required: true },
+    basePrice: { type: Number, required: true },
+    additionalWeightPrice: Number,
+    codFeePct: Number,
+    priority: { type: Number, default: 0 },
+  },
+  { _id: false },
+);
+
+const RateCardSchema = new Schema<IRateCard>(
+  {
+    _id: uuid,
+    name: { type: String, required: true },
+    description: String,
+    status: { type: String, enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'], default: 'DRAFT' },
+    effectiveFrom: Date,
+    effectiveTo: Date,
+    currency: { type: String, default: 'BDT' },
+    discountPct: Number,
+    minCharge: Number,
+    rules: { type: [RateCardRuleSchema], default: [] },
+    createdBy: { ...ref('User') },
+    updatedBy: { ...ref('User') },
+  },
+  { timestamps: true, collection: 'rate_cards' },
+);
+RateCardSchema.index({ status: 1 });
+RateCardSchema.index({ name: 1 });
+export const RateCard = mongoose.model<IRateCard>('RateCard', RateCardSchema);
+
+export type MerchantContractStatus = 'DRAFT' | 'PENDING_SIGNATURE' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
+export type MerchantPaymentTerms = 'PREPAID' | 'NET_7' | 'NET_15' | 'NET_30' | 'NET_45' | 'NET_60';
+
+export interface IMerchantContract extends Document<any> {
+  _id: string;
+  contractNumber: string;
+  merchantId: string;
+  title: string;
+  status: MerchantContractStatus;
+  startDate: Date;
+  endDate?: Date;
+  autoRenew: boolean;
+  paymentTerms: MerchantPaymentTerms;
+  creditLimit: number;
+  billingCycle: 'WEEKLY' | 'MONTHLY';
+  volumeCommitment?: number;
+  discountPct?: number;
+  rateCardId?: string;
+  documentUrl?: string;
+  notes?: string;
+  signedAt?: Date;
+  signedBy?: string;
+  terminatedAt?: Date;
+  terminationReason?: string;
+  createdBy?: string;
+  updatedBy?: string;
+}
+
+const MerchantContractSchema = new Schema<IMerchantContract>(
+  {
+    _id: uuid,
+    contractNumber: { type: String, unique: true, required: true },
+    merchantId: { ...ref('Merchant'), required: true },
+    title: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['DRAFT', 'PENDING_SIGNATURE', 'ACTIVE', 'EXPIRED', 'TERMINATED'],
+      default: 'DRAFT',
+    },
+    startDate: { type: Date, required: true },
+    endDate: Date,
+    autoRenew: { type: Boolean, default: false },
+    paymentTerms: {
+      type: String,
+      enum: ['PREPAID', 'NET_7', 'NET_15', 'NET_30', 'NET_45', 'NET_60'],
+      default: 'PREPAID',
+    },
+    creditLimit: { type: Number, default: 0, min: 0 },
+    billingCycle: { type: String, enum: ['WEEKLY', 'MONTHLY'], default: 'MONTHLY' },
+    volumeCommitment: Number,
+    discountPct: Number,
+    rateCardId: { ...ref('RateCard') },
+    documentUrl: String,
+    notes: String,
+    signedAt: Date,
+    signedBy: { ...ref('User') },
+    terminatedAt: Date,
+    terminationReason: String,
+    createdBy: { ...ref('User') },
+    updatedBy: { ...ref('User') },
+  },
+  { timestamps: true, collection: 'merchant_contracts' },
+);
+MerchantContractSchema.index({ merchantId: 1, status: 1 });
+MerchantContractSchema.index({ endDate: 1 });
+export const MerchantContract = mongoose.model<IMerchantContract>('MerchantContract', MerchantContractSchema);
+
+/** CRM timeline entry for a merchant account (calls, meetings, notes, complaints). */
+export interface ICrmActivity extends Document<any> {
+  _id: string;
+  merchantId: string;
+  type: 'CALL' | 'EMAIL' | 'MEETING' | 'NOTE' | 'COMPLAINT' | 'FOLLOW_UP';
+  subject: string;
+  body?: string;
+  outcome?: string;
+  contactName?: string;
+  contactPhone?: string;
+  followUpAt?: Date;
+  createdBy: string;
+  updatedBy?: string;
+}
+
+const CrmActivitySchema = new Schema<ICrmActivity>(
+  {
+    _id: uuid,
+    merchantId: { ...ref('Merchant'), required: true },
+    type: {
+      type: String,
+      enum: ['CALL', 'EMAIL', 'MEETING', 'NOTE', 'COMPLAINT', 'FOLLOW_UP'],
+      default: 'NOTE',
+    },
+    subject: { type: String, required: true },
+    body: String,
+    outcome: String,
+    contactName: String,
+    contactPhone: String,
+    followUpAt: Date,
+    createdBy: { ...ref('User'), required: true },
+    updatedBy: { ...ref('User') },
+  },
+  { timestamps: true, collection: 'crm_activities' },
+);
+CrmActivitySchema.index({ merchantId: 1, createdAt: -1 });
+CrmActivitySchema.index({ followUpAt: 1 });
+export const CrmActivity = mongoose.model<ICrmActivity>('CrmActivity', CrmActivitySchema);
 
 export interface IPricingRule extends Document<any> {
   _id: string;
@@ -1502,6 +1703,10 @@ export interface IParcel extends Document<any> {
   merchantId: string;
   userId?: string;
   merchantOrderId?: string;
+  organizationId?: string;
+  franchiseId?: string;
+  originBranchId?: string;
+  currentBranchId?: string;
   status: string;
   priority: string;
   senderName: string;
@@ -1560,9 +1765,11 @@ export interface IParcel extends Document<any> {
   codSettledAt?: Date;
   deliveryCharge?: number;
   /** How the sender pays the company charge: wallet at booking or cash to pickup rider. */
-  deliveryChargePaymentMethod?: 'WALLET' | 'CASH';
+  deliveryChargePaymentMethod?: 'WALLET' | 'CASH' | 'CREDIT';
   /** PAID (wallet) → PENDING_PICKUP → COLLECTED → DEPOSIT_PENDING → DEPOSITED/SETTLED. */
   deliveryChargeStatus?: string;
+  /** Active merchant contract used when the charge was booked on credit. */
+  creditContractId?: string;
   deliveryChargeCollection?: number;
   deliveryChargeCollectedBy?: string;
   deliveryChargeCollectedAt?: Date;
@@ -1670,6 +1877,11 @@ const ParcelSchema = new Schema<IParcel>(
     merchantId: { ...ref('Merchant') },
     userId: { type: String },
     merchantOrderId: String,
+    organizationId: String,
+    franchiseId: String,
+    originBranchId: String,
+    currentBranchId: String,
+    currentHubId: String,
     status: { type: String, enum: Object.values(ParcelStatus), default: 'CREATED' },
     priority: { type: String, enum: Object.values(DeliveryPriority), default: 'STANDARD' },
     senderName: { type: String, required: true },
@@ -1723,6 +1935,7 @@ const ParcelSchema = new Schema<IParcel>(
     deliveryCharge: Number,
     deliveryChargePaymentMethod: String,
     deliveryChargeStatus: String,
+    creditContractId: String,
     deliveryChargeCollection: Number,
     deliveryChargeCollectedBy: String,
     deliveryChargeCollectedAt: Date,
@@ -1832,7 +2045,6 @@ const ParcelSchema = new Schema<IParcel>(
       default: 'NOT_REQUIRED',
     },
     lockerFeePaymentId: String,
-    currentHubId: String,
     destinationHubId: String,
     receivedAt: Date,
     receivedBy: String,

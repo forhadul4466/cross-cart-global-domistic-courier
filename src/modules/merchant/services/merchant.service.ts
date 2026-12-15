@@ -428,7 +428,7 @@ export class MerchantService {
       isActive: true,
       weightMin: { $lte: effectiveWeight },
       weightMax: { $gte: effectiveWeight },
-    }).sort({ priority: 1 }).lean();
+    }).sort({ source: -1, priority: 1 }).lean();
 
     if (!pricing) {
       // Consolidated pricing: when a merchant has no bespoke weight slab,

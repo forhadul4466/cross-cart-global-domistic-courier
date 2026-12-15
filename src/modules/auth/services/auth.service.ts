@@ -23,7 +23,7 @@ import { revokeUserAccess } from '@core/security/revoked-users.js';
 import { auditService } from '@core/audit/audit.service.js';
 import { removeStoredFile } from '@infra/storage/file-storage.js';
 import { AuditAction, UserRole, JwtPayload } from '@core/types/index.js';
-import { ROLE_PERMISSIONS } from '@core/constants/index.js';
+import { baseRolePermissions, getRoleAssignmentPermissions } from '@core/utils/effective-access.js';
 import { phoneSearchVariants, normalizeBdPhone } from '@core/utils/helpers.js';
 import { TwoFactorService } from './auth-2fa.service.js';
 import { DeviceToken } from '@modules/sms/models/device-token.model.js';
@@ -47,6 +47,10 @@ function publicUserFields(user: any) {
     merchantId: user.merchantId ?? null,
     hubId: user.hubId ?? null,
     pickupShopId: user.pickupShopId ?? null,
+    organizationId: user.organizationId ?? null,
+    franchiseId: user.franchiseId ?? null,
+    branchId: user.branchId ?? null,
+    scope: user.scope ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -57,6 +61,19 @@ const twoFactorService = new TwoFactorService();
 export class AuthService {
   private get jwt() {
     return (globalThis as any).__fastify?.jwt;
+  }
+
+  private async permissionsForUser(user: any): Promise<string[]> {
+    const permissions = baseRolePermissions(user.role);
+    for (const permission of await getRoleAssignmentPermissions(user._id)) {
+      if (!permissions.includes(permission)) permissions.push(permission);
+    }
+    // Direct per-user grants preserve legacy merchant-staff scopes.
+    const userPerms = await UserPermission.find({ userId: user._id }).lean();
+    for (const p of userPerms as any[]) {
+      if (!permissions.includes(p.permission)) permissions.push(p.permission);
+    }
+    return permissions;
   }
 
   async login(
@@ -329,13 +346,7 @@ export class AuthService {
     if (!user || user.isActive === false) {
       throw new UnauthorizedError('Account is inactive');
     }
-    const permissions = [...((ROLE_PERMISSIONS as any)[user.role] || [])];
-    // Refresh must preserve granular grants (e.g. MERCHANT_STAFF scopes);
-    // otherwise a staff member would silently lose permissions after 15m.
-    const userPerms = await UserPermission.find({ userId: user._id }).lean();
-    userPerms.forEach((p: any) => {
-      if (!permissions.includes(p.permission)) permissions.push(p.permission);
-    });
+    const permissions = await this.permissionsForUser(user);
     const sessionRole = user.role as unknown as UserRole;
     const payload: JwtPayload = {
       sub: user._id,
@@ -343,6 +354,10 @@ export class AuthService {
       merchantId: user.merchantId || undefined,
       hubId: user.hubId || undefined,
       pickupShopId: user.pickupShopId || undefined,
+      organizationId: user.organizationId || undefined,
+      franchiseId: user.franchiseId || undefined,
+      branchId: user.branchId || undefined,
+      scope: user.scope || undefined,
       permissions,
     };
 
@@ -743,11 +758,7 @@ export class AuthService {
     user: any,
     meta: { deviceInfo?: string; ip?: string; userAgent?: string; geoLocation?: string } = {},
   ) {
-    const permissions = [...((ROLE_PERMISSIONS as any)[user.role] || [])];
-    const userPerms = await UserPermission.find({ userId: user._id }).lean();
-    userPerms.forEach((p: any) => {
-      if (!permissions.includes(p.permission)) permissions.push(p.permission);
-    });
+    const permissions = await this.permissionsForUser(user);
 
     const payload: JwtPayload = {
       sub: user._id,
@@ -755,6 +766,10 @@ export class AuthService {
       merchantId: user.merchantId || undefined,
       hubId: user.hubId || undefined,
       pickupShopId: user.pickupShopId || undefined,
+      organizationId: user.organizationId || undefined,
+      franchiseId: user.franchiseId || undefined,
+      branchId: user.branchId || undefined,
+      scope: user.scope || undefined,
       permissions,
     };
 

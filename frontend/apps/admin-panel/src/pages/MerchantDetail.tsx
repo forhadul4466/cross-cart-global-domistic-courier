@@ -6,6 +6,7 @@ import { merchantsApi, usersApi, financeApi } from '@crosscart/api-client';
 import { useAuth } from '@crosscart/auth';
 import { UserRole } from '@crosscart/types';
 import { Card, CardHeader, CardContent, PageHeader, Button, Badge, StatusBadge, Tabs, TabList, Tab, TabPanel, Spinner, EmptyState, ConfirmDialog, StatCard, DataTable, Modal, Input, Select, toast, RecipientAddressInput } from '@crosscart/ui';
+import { ContractCreditTab, CrmTab } from './MerchantContractTabs';
 import type { RecipientAddressSelection } from '@crosscart/ui';
 import { format } from 'date-fns';
 import { DollarSign, CheckCircle, Key, Webhook, Shield, FileText, Plus, Copy, Trash2, Clock, PackageCheck, MapPin, Star, Calculator, Printer, Save, Users, XCircle, FileImage, Pencil, RefreshCw, Eye, Receipt, Store, ExternalLink, Percent } from 'lucide-react';
@@ -1351,6 +1352,8 @@ if (isError) {
           <Tab value="settlements">Settlements</Tab>
           <Tab value="addresses">Addresses</Tab>
           <Tab value="pricing">Pricing & Quote</Tab>
+          <Tab value="contract">Contract & Credit</Tab>
+          <Tab value="crm">CRM</Tab>
           <Tab value="labelDesign">Label Design</Tab>
           <Tab value="apiKeys">API Keys</Tab>
           <Tab value="webhooks">Webhooks</Tab>
@@ -1541,6 +1544,14 @@ if (isError) {
 
         <TabPanel value="permissions">
           <PermissionsManager users={merchant.users || []} onChanged={() => queryClient.invalidateQueries({ queryKey: ['merchant', id] })} />
+        </TabPanel>
+
+        <TabPanel value="contract">
+          <ContractCreditTab merchantId={id!} />
+        </TabPanel>
+
+        <TabPanel value="crm">
+          <CrmTab merchantId={id!} />
         </TabPanel>
       </Tabs>
 

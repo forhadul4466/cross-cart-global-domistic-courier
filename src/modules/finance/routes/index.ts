@@ -153,6 +153,16 @@ const commissionRuleSchema = {
 };
 
 export async function financeRoutes(app: FastifyInstance): Promise<void> {
+  // The dedicated `/api/v1/settlements` module is canonical for settlement
+  // state transitions; these finance routes remain as a compatibility surface.
+  app.addHook('onSend', async (request, reply, payload) => {
+    const path = request.url.split('?')[0];
+    if (path.startsWith('/api/v1/finance/settlements') || path.startsWith('/settlements')) {
+      reply.header('X-API-Canonical', '/api/v1/settlements');
+      reply.header('Deprecation', 'true');
+    }
+    return payload;
+  });
   app.addHook('preHandler', authenticate);
 
   app.post('/settlements', {

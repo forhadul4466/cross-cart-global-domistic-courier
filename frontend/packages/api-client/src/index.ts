@@ -317,6 +317,38 @@ export const merchantsApi = {
   removeStaff: (staffId: string) => request<void>({ url: `/merchants/me/staff/${staffId}`, method: 'DELETE' }),
 };
 
+// ===== Merchant contracts, credit control and CRM =====
+export const contractsApi = {
+  stats: () => request<any>({ url: '/contracts/stats', method: 'GET' }),
+  list: (params?: Record<string, any>) => paginated<any>({ url: '/contracts', method: 'GET', params }),
+  getById: (id: string) => request<any>({ url: `/contracts/${id}`, method: 'GET' }),
+  create: (data: any) => request<any>({ url: '/contracts', method: 'POST', data }),
+  update: (id: string, data: any) => request<any>({ url: `/contracts/${id}`, method: 'PUT', data }),
+  changeStatus: (id: string, data: { status: string; reason?: string }) =>
+    request<any>({ url: `/contracts/${id}/status`, method: 'PATCH', data }),
+  renew: (id: string, data: any) => request<any>({ url: `/contracts/${id}/renew`, method: 'POST', data }),
+
+  myContracts: (params?: Record<string, any>) => paginated<any>({ url: '/contracts/me/contracts', method: 'GET', params }),
+  myCredit: () => request<any>({ url: '/contracts/me/credit', method: 'GET' }),
+  credit: (merchantId: string) => request<any>({ url: `/contracts/merchants/${merchantId}/credit`, method: 'GET' }),
+  setCreditHold: (merchantId: string, data: { hold: boolean; reason?: string }) =>
+    request<any>({ url: `/contracts/merchants/${merchantId}/credit-hold`, method: 'PUT', data }),
+
+  listRateCards: (params?: Record<string, any>) => paginated<any>({ url: '/contracts/rate-cards', method: 'GET', params }),
+  getRateCard: (id: string) => request<any>({ url: `/contracts/rate-cards/${id}`, method: 'GET' }),
+  createRateCard: (data: any) => request<any>({ url: '/contracts/rate-cards', method: 'POST', data }),
+  updateRateCard: (id: string, data: any) => request<any>({ url: `/contracts/rate-cards/${id}`, method: 'PUT', data }),
+  archiveRateCard: (id: string) => request<any>({ url: `/contracts/rate-cards/${id}/archive`, method: 'POST' }),
+  duplicateRateCard: (id: string) => request<any>({ url: `/contracts/rate-cards/${id}/duplicate`, method: 'POST' }),
+
+  listCrm: (merchantId: string, params?: Record<string, any>) =>
+    paginated<any>({ url: `/contracts/merchants/${merchantId}/crm`, method: 'GET', params }),
+  createCrm: (merchantId: string, data: any) =>
+    request<any>({ url: `/contracts/merchants/${merchantId}/crm`, method: 'POST', data }),
+  updateCrm: (id: string, data: any) => request<any>({ url: `/contracts/crm/${id}`, method: 'PATCH', data }),
+  deleteCrm: (id: string) => request<void>({ url: `/contracts/crm/${id}`, method: 'DELETE' }),
+};
+
 // ===== Maps API =====
 export const mapsApi = {
   reverse: (lat: number, lng: number) => request<any>({ url: '/maps/reverse', method: 'GET', params: { lat, lng } }),

@@ -18,6 +18,7 @@ import { deliveryPreferenceService } from '@modules/customer/services/delivery-p
 import { calculateQuote } from '@modules/pricing/services/quote-engine.service.js';
 import { riderCommissionService } from '@modules/settlement/services/rider-commission.service.js';
 import { lockerBookingService } from '@modules/locker/services/locker-booking.service.js';
+import { contractsService } from '@modules/contracts/services/contracts.service.js';
 import { NotificationService } from '@modules/notification/services/notification.service.js';
 import { eventBus } from '@core/infrastructure/event-bus/event-bus.js';
 import QRCode from 'qrcode';
@@ -530,6 +531,13 @@ export class ParcelService {
       data.merchantId = actor.merchantId;
     }
 
+    // Credit terms are a merchant-only facility: occasional senders pay upfront.
+    if (String(data.paymentMethod || '').toUpperCase() === 'CREDIT') {
+      if (!data.merchantId || actor.role === UserRole.CUSTOMER) {
+        throw new ForbiddenError('Credit payment is only available on merchant accounts with an active contract');
+      }
+    }
+
     // Duplicate booking detection: same merchant order ID on an active parcel.
     // Gated by the automation switch; `parcels.duplicateOrderCheck` remains a
     // supported legacy override and a missing key keeps detection on.
@@ -735,11 +743,25 @@ export class ParcelService {
       // make those postpaid (COD) as well.
       const walletFirstEnabled = await isAutomationEnabled('automation.walletFirstPayment');
       const walletPayment =
+        data.deliveryChargePaymentMethod === 'WALLET' ||
         data.paymentMethod === 'WALLET' ||
         (walletFirstEnabled && !!data.merchantId && data.paymentMethod === undefined);
-      const chargeMethod: 'WALLET' | 'CASH' =
-        data.deliveryChargePaymentMethod === 'WALLET' || walletPayment ? 'WALLET' : 'CASH';
+      const creditPayment = String(data.paymentMethod || '').toUpperCase() === 'CREDIT' && !walletPayment;
+      const chargeMethod: 'WALLET' | 'CASH' | 'CREDIT' =
+        walletPayment ? 'WALLET' : creditPayment ? 'CREDIT' : 'CASH';
       const totalCharge = charge ? charge.totalCharge : 0;
+
+      // Credit booking gate: checked before the parcel row is written, and the
+      // transaction rolls back on denial. Exposure includes unpaid invoices
+      // plus already-credit-booked parcels, so concurrent bookings cannot
+      // silently exceed the approved limit.
+      let creditContractId: string | undefined;
+      if (creditPayment) {
+        const credit = await contractsService.checkCredit(String(data.merchantId), totalCharge);
+        if (!credit.allowed) throw new BadRequestError(credit.reason || 'Credit limit exceeded');
+        creditContractId = credit.contractId;
+      }
+
       let chargeSet: Record<string, any> | null = null;
       if (charge) {
         chargeSet = {
@@ -749,14 +771,19 @@ export class ParcelService {
           totalCharge: charge.totalCharge,
           pricingSource: charge.pricingSource,
           deliveryChargePaymentMethod: chargeMethod,
-          deliveryChargeStatus: chargeMethod === 'WALLET' ? 'PAID' : 'PENDING_PICKUP',
+          deliveryChargeStatus:
+            chargeMethod === 'WALLET' ? 'PAID' : chargeMethod === 'CREDIT' ? 'PENDING_INVOICE' : 'PENDING_PICKUP',
           deliveryChargeCollection: chargeMethod === 'CASH' ? totalCharge : 0,
+          ...(creditContractId ? { creditContractId } : {}),
           ...(commissionSet || {}),
         };
         if (chargeMethod === 'WALLET') {
           chargeSet.paymentMethod = 'WALLET';
           chargeSet.paymentStatus = 'PAID';
           chargeSet.paidAt = new Date();
+        } else if (chargeMethod === 'CREDIT') {
+          chargeSet.paymentMethod = 'CREDIT';
+          chargeSet.paymentStatus = 'UNPAID';
         } else {
           chargeSet.paymentMethod = data.paymentMethod || 'COD';
           chargeSet.paymentStatus = 'UNPAID';
@@ -3662,7 +3689,7 @@ ${this.buildBookingInvoiceBody(parcel, merchant)}
     let pricing: any = null;
     if (pricingZoneType) {
       pricing = await MerchantPricing.findOne({ ...baseQuery, zoneType: pricingZoneType })
-        .sort({ priority: 1 })
+        .sort({ source: -1, priority: 1 })
         .lean();
       if (pricing) {
         return {
@@ -3671,7 +3698,7 @@ ${this.buildBookingInvoiceBody(parcel, merchant)}
         };
       }
     }
-    pricing = await MerchantPricing.findOne(baseQuery).sort({ priority: 1 }).lean();
+    pricing = await MerchantPricing.findOne(baseQuery).sort({ source: -1, priority: 1 }).lean();
     if (pricing) {
       return {
         ...computeMerchantCharge(pricing as MerchantChargeRule, weight, codAmount, volumeWeight),

@@ -56,6 +56,7 @@ import Returns from './pages/Returns';
 import ReturnDetail from './pages/ReturnDetail';
 import Claims from './pages/Claims';
 import Fleet from './pages/Fleet';
+import Contracts from './pages/Contracts';
 import Manifests from './pages/Manifests';
 import ManifestDetail from './pages/ManifestDetail';
 import Withdrawals from './pages/Withdrawals';
@@ -627,6 +628,18 @@ export default function App() {
             <AdminLayout>
               <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.HUB_MANAGER, UserRole.HUB_OPERATOR]}>
                 <Fleet />
+              </RoleGuard>
+            </AdminLayout>
+          </AuthGuard>
+        }
+      />
+      <Route
+        path="/contracts"
+        element={
+          <AuthGuard>
+            <AdminLayout>
+              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER]}>
+                <Contracts />
               </RoleGuard>
             </AdminLayout>
           </AuthGuard>
