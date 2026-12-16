@@ -19,6 +19,7 @@ import { calculateQuote } from '@modules/pricing/services/quote-engine.service.j
 import { riderCommissionService } from '@modules/settlement/services/rider-commission.service.js';
 import { lockerBookingService } from '@modules/locker/services/locker-booking.service.js';
 import { contractsService } from '@modules/contracts/services/contracts.service.js';
+import { promotionsService, PromotionEvaluation } from '@modules/pricing-governance/services/promotions.service.js';
 import { NotificationService } from '@modules/notification/services/notification.service.js';
 import { eventBus } from '@core/infrastructure/event-bus/event-bus.js';
 import QRCode from 'qrcode';
@@ -706,13 +707,52 @@ export class ParcelService {
         });
       }
 
-      const charge = await this.calculateCharge(
+      let charge = await this.calculateCharge(
         data.merchantId,
         data.weight || 0,
         data.codAmount || 0,
         volumeWeight,
         delivery?.pricingZoneType,
       );
+
+      // Optional promotion: it only reduces a charge produced by the normal
+      // pricing path, and the redemption is written inside the booking
+      // transaction so a failed booking never consumes a use.
+      let promotionEvaluation: PromotionEvaluation | null = null;
+      if (data.promotionCode) {
+        const evaluation = await promotionsService.evaluate(String(data.promotionCode), {
+          audience: data.merchantId
+            ? 'MERCHANT'
+            : actor.role === UserRole.CUSTOMER
+              ? 'CUSTOMER'
+              : 'SYSTEM',
+          merchantId: data.merchantId,
+          customerId: actor.role === UserRole.CUSTOMER ? actor.id : undefined,
+          zoneType: delivery?.pricingZoneType,
+          serviceType: String(data.priority || 'STANDARD').toUpperCase(),
+          deliveryCharge: charge.deliveryCharge,
+          codFee: charge.codFee,
+        });
+        if (!evaluation.valid || evaluation.discountAmount <= 0) {
+          throw new BadRequestError(evaluation.reason || 'This promotion cannot be applied');
+        }
+        const appliesToDelivery = evaluation.appliesTo === 'DELIVERY_CHARGE';
+        const deliveryCharge = appliesToDelivery
+          ? Math.max(0, charge.deliveryCharge - evaluation.discountAmount)
+          : charge.deliveryCharge;
+        const codFee = appliesToDelivery
+          ? charge.codFee
+          : Math.max(0, charge.codFee - evaluation.discountAmount);
+        const vatAmount = round2((deliveryCharge + codFee) * 0.05);
+        charge = {
+          ...charge,
+          deliveryCharge: round2(deliveryCharge),
+          codFee: round2(codFee),
+          vatAmount,
+          totalCharge: round2(deliveryCharge + codFee + vatAmount),
+        };
+        promotionEvaluation = evaluation;
+      }
 
       // Rider commission snapshot — the applicable weight bracket is fixed
       // at booking so later rule changes never affect existing parcels.
@@ -775,6 +815,14 @@ export class ParcelService {
             chargeMethod === 'WALLET' ? 'PAID' : chargeMethod === 'CREDIT' ? 'PENDING_INVOICE' : 'PENDING_PICKUP',
           deliveryChargeCollection: chargeMethod === 'CASH' ? totalCharge : 0,
           ...(creditContractId ? { creditContractId } : {}),
+          ...(promotionEvaluation
+            ? {
+                discountAmount: promotionEvaluation.discountAmount,
+                promotionCode: promotionEvaluation.code,
+                promotionId: promotionEvaluation.promotion?.id,
+                promotionDiscount: promotionEvaluation.discountAmount,
+              }
+            : {}),
           ...(commissionSet || {}),
         };
         if (chargeMethod === 'WALLET') {
@@ -789,6 +837,18 @@ export class ParcelService {
           chargeSet.paymentStatus = 'UNPAID';
         }
         await Parcel.findByIdAndUpdate(p._id, { $set: chargeSet }, { session });
+
+        if (promotionEvaluation) {
+          await promotionsService.redeem(
+            promotionEvaluation,
+            {
+              merchantId: data.merchantId,
+              customerId: actor.role === UserRole.CUSTOMER ? actor.id : undefined,
+              parcelId: String(p._id),
+            },
+            session,
+          );
+        }
 
         // Deduct the finalized charge from the merchant wallet inside the
         // same transaction as the parcel creation. The debit is guarded

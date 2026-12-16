@@ -444,6 +444,7 @@ export async function merchantRoutes(app: FastifyInstance): Promise<void> {
         length: num('Length in cm (optional, for volumetric weight)'),
         width: num('Width in cm (optional)'),
         height: num('Height in cm (optional)'),
+        promotionCode: str('Optional promotion code'),
       }),
       response: ok({
         weight: num(),

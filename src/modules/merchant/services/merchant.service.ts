@@ -8,10 +8,13 @@ import { ROLE_PERMISSIONS } from '@core/constants/index.js';
 import { uploadFile, isCloudinaryConfigured } from '@infra/storage/cloudinary.js';
 import { enqueue, QueueName } from '@infra/queue/job-queue.js';
 import { calculateQuote } from '@modules/pricing/services/quote-engine.service.js';
+import { pricingGovernanceService } from '@modules/pricing-governance/services/governance.service.js';
+import { promotionsService } from '@modules/pricing-governance/services/promotions.service.js';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 
 const TERMINAL_STATUSES = ['DELIVERED', 'CANCELLED', 'RETURNED'];
+const round2 = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
 
 export class MerchantService {
   async list(query: Record<string, any>) {
@@ -379,36 +382,15 @@ export class MerchantService {
   }
 
   async setPricing(id: string, data: any[], actor: AuthUser) {
-    // Deactivate-all + create-new must be atomic: without a transaction a
-    // partial failure would leave the merchant with zero active pricing.
-    const session = await mongoose.startSession();
-    try {
-      session.startTransaction();
-
-      await MerchantPricing.updateMany({ merchantId: id }, { $set: { isActive: false } }, { session });
-
-      const created = await MerchantPricing.create(
-        data.map((rule) => ({
-          merchantId: id,
-          zoneType: rule.zoneType,
-          weightMin: rule.weightMin,
-          weightMax: rule.weightMax,
-          basePrice: rule.basePrice,
-          additionalWeightPrice: rule.additionalWeightPrice,
-          codFeePct: rule.codFeePct,
-          priority: rule.priority || 0,
-        })),
-        { session },
-      );
-      await session.commitTransaction();
-
-      return (created as any[]).map((doc: any) => ({ ...doc.toObject(), id: doc._id }));
-    } catch (error) {
-      await session.abortTransaction().catch(() => undefined);
-      throw error;
-    } finally {
-      session.endSession();
-    }
+    // Pricing writes go through the governance service: it validates the
+    // bands, keeps contract/rate-card rows untouched, and snapshots a new
+    // price-list version so a past tariff can be restored.
+    const result = await pricingGovernanceService.applyRules(id, data, {
+      actorId: actor.id,
+      source: 'MANUAL',
+      note: 'Manual price list update',
+    });
+    return result.rules;
   }
 
   async quotePricing(id: string, query: Record<string, any>) {
@@ -443,7 +425,7 @@ export class MerchantService {
         height,
         codAmount,
       });
-      return {
+      return this.applyPromotionToQuote({
         weight,
         length,
         width,
@@ -457,7 +439,7 @@ export class MerchantService {
         totalCharge: quote.totalCharge,
         rule: quote.appliedRule,
         source: quote.fallback ? 'FALLBACK' : 'GLOBAL_PRICING',
-      };
+      }, id, query);
     }
 
     const basePrice = (pricing as any).basePrice;
@@ -471,7 +453,7 @@ export class MerchantService {
     const vatAmount = (deliveryCharge + codFee) * 0.05;
     const totalCharge = deliveryCharge + codFee + vatAmount;
 
-    return {
+    return this.applyPromotionToQuote({
       weight,
       length,
       width,
@@ -479,12 +461,59 @@ export class MerchantService {
       volumeWeight,
       effectiveWeight,
       codAmount,
-      deliveryCharge: Math.round(deliveryCharge * 100) / 100,
-      codFee: Math.round(codFee * 100) / 100,
-      vatAmount: Math.round(vatAmount * 100) / 100,
-      totalCharge: Math.round(totalCharge * 100) / 100,
+      deliveryCharge: round2(deliveryCharge),
+      codFee: round2(codFee),
+      vatAmount: round2(vatAmount),
+      totalCharge: round2(totalCharge),
       rule: pricing,
+      zoneType: (pricing as any).zoneType,
       source: 'MERCHANT_PRICING',
+    }, id, query);
+  }
+
+  /**
+   * Apply an optional promotion to a quote. A quote never fails because of a
+   * bad code: the error is returned next to the original totals so checkout can
+   * keep showing the price.
+   */
+  private async applyPromotionToQuote(quote: Record<string, any>, merchantId: string, query: Record<string, any>) {
+    const code = String(query.promotionCode || '').trim();
+    if (!code) return { ...quote, discountAmount: 0, promotion: null };
+
+    const evaluation = await promotionsService.evaluate(code, {
+      audience: 'MERCHANT',
+      merchantId,
+      zoneType: quote.zoneType,
+      serviceType: quote.serviceType,
+      deliveryCharge: Number(quote.deliveryCharge) || 0,
+      codFee: Number(quote.codFee) || 0,
+    });
+    if (!evaluation.valid) {
+      return { ...quote, discountAmount: 0, promotion: null, promotionError: evaluation.reason };
+    }
+
+    const discount = evaluation.discountAmount;
+    const deliveryCharge = round2(
+      evaluation.appliesTo === 'DELIVERY_CHARGE'
+        ? Math.max(0, Number(quote.deliveryCharge) - discount)
+        : Number(quote.deliveryCharge),
+    );
+    const codFee = round2(
+      evaluation.appliesTo === 'COD_FEE' ? Math.max(0, Number(quote.codFee) - discount) : Number(quote.codFee),
+    );
+    const vatAmount = round2((deliveryCharge + codFee) * 0.05);
+    return {
+      ...quote,
+      deliveryCharge,
+      codFee,
+      vatAmount,
+      totalCharge: round2(deliveryCharge + codFee + vatAmount),
+      discountAmount: discount,
+      promotion: {
+        id: evaluation.promotion?.id,
+        code: evaluation.code,
+        appliesTo: evaluation.appliesTo,
+      },
     };
   }
 

@@ -17,7 +17,7 @@ Status legend:
 |---|---|---|---|
 | 1 | Admin dashboard & command centre | Live | Operations panel command centre + admin dashboard, KPI cards, SLA/exceptions, today snapshot. Map view remains partial. |
 | 2 | Customer & account management | **Added** | Customers, merchants, KYC, stores, staff, wallets, parent merchant/account manager. **Added:** merchant contracts (payment terms, volume commitment, auto-renew, renewal/termination), credit limits with exposure/available/hold control, customer rate cards synced into merchant pricing, and CRM activity history. |
-| 3 | Product, service & pricing | Partial | Services, zones, weight/dimension bands, surcharges, quote engine, audience pricing, VAT, merchant charge rules. Missing: promotions, approval workflow for overrides, price versioning. |
+| 3 | Product, service & pricing | **Added** | Services, zones, weight/dimension bands, surcharges, quote engine, audience pricing, VAT, merchant charge rules. **Added:** promotions with usage limits, finance approval workflow for manual price overrides, and price-list versioning/restore. |
 | 4 | Shipment / order management | Live | Create/edit/cancel, bulk CSV/XLSX, labels, barcode, merge/split, hold via status, redirect, returns, tracking, attachments. Customs/dangerous-goods fields remain partial. |
 | 5 | Collection management | Partial → **Added** | One-off pickup, rider manifest, failed attempts, charges, bulk scheduling. **Added:** recurring daily/weekly/monthly pickup schedules with scheduler-generated pickup requests. |
 | 6 | Depot & hub operations | Live | Inbound/outbound/sort scans, manifests, transfers, exceptions, COD, inventory, hubs. Bay/door/trailer and shift handover are partial. |
@@ -124,19 +124,48 @@ Status legend:
   merchant-detail tabs; merchant portal `/contracts`; merchant mobile
   Wallet → Contract & credit.
 
+### 4. Pricing governance: promotions, approvals, versioning
+
+- Models: `Promotion` + `PromotionRedemption` (codes, percentage/fixed/free
+  delivery, audience and merchant scope, zone/service filters, minimum order,
+  maximum discount, total and per-account usage limits, schedule and status),
+  `PricingChangeRequest` (proposed manual price bands with requester, reviewer,
+  status and applied version) and `PricingVersion` (snapshots of manual bands
+  with `MANUAL`/`APPROVAL`/`RESTORE` sources).
+- Promotions only discount the output of the normal quote/charge path. A quote
+  with an unusable code keeps the original totals and returns
+  `promotionError`; a booking rejects an invalid code. Redemption uses an
+  atomic usage increment inside the booking transaction, so a failed booking
+  never consumes a use.
+- Manual price-list writes are recorded as a new version. A `FINANCE_AGENT`
+  or `OPERATIONS_MANAGER` can propose a list; a `FINANCE_MANAGER`/admin
+  approves or rejects it (rejection requires a note; requester cannot approve
+  its own request unless `SUPER_ADMIN`; one pending request per merchant).
+  Approving applies the bands and writes an `APPROVAL` version. Restoring a
+  version never touches `source: RATE_CARD` rows, so contract pricing is
+  preserved.
+- API: `/api/v1/pricing-governance/promotions`, `/promotions/:id`,
+  `/promotions/:id/status`, `/promotions/validate`, `/promotions/:id/redemptions`,
+  `/pricing-changes`, `/pricing-changes/:id/approve|reject|withdraw`,
+  `/merchants/:id/pricing/versions`, `/pricing-versions/:id` and
+  `/pricing-versions/:id/restore`.
+- Booking and quote accept an optional `promotionCode`
+  (`POST /parcels`, `GET /merchants/:id/pricing/quote`).
+- UI: admin `/pricing-governance` (promotions, approval queue, version
+  history/restore); merchant portal parcel creation has a promotion code
+  field on the price preview.
+
 ## Next implementation order
 
-1. **Pricing governance** — promotions, manual override approval, price
-   versioning/audit.
-2. **Customs/international** — HS codes, origin, commercial invoice, duty/tax,
+1. **Customs/international** — HS codes, origin, commercial invoice, duty/tax,
    dangerous goods, broker/customs status.
-3. **Driver shifts/training/equipment** — rosters, certifications, issue logs.
-4. **Control tower v2** — live map, drag-and-drop reassignment, weather/traffic,
+2. **Driver shifts/training/equipment** — rosters, certifications, issue logs.
+3. **Control tower v2** — live map, drag-and-drop reassignment, weather/traffic,
    driver chat.
-5. **Sustainability** — CO2 per parcel/route, EV fleet, customer carbon report.
-6. **Forecasting/capacity** — volume forecast, depot/staff/vehicle planning,
+4. **Sustainability** — CO2 per parcel/route, EV fleet, customer carbon report.
+5. **Forecasting/capacity** — volume forecast, depot/staff/vehicle planning,
    peak-season scenarios.
-7. **Integrations** — Shopify/WooCommerce/Magento/Amazon/eBay, accounting
+6. **Integrations** — Shopify/WooCommerce/Magento/Amazon/eBay, accounting
    exports, telematics, label printers.
-8. **Compliance** — DSAR workflow, consent register, retention policies,
+7. **Compliance** — DSAR workflow, consent register, retention policies,
    segregation-of-duties reporting.

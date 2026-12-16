@@ -48,6 +48,8 @@ export const createParcelSchema = z.object({
   priority: z.enum(['STANDARD', 'EXPRESS', 'SAME_DAY', 'SCHEDULED']).optional(),
   deliveryNote: z.string().max(500).optional(),
   paymentMethod: z.enum(['COD', 'ONLINE', 'WALLET', 'CREDIT', 'BANK_TRANSFER']).optional(),
+  /** Optional promotion code; the discount is applied to the computed charge. */
+  promotionCode: z.string().min(3).max(32).optional(),
   // Parcel-level locker booking (origin sender drop + destination recipient pickup).
   lockerMode: z.enum(['NONE', 'ORIGIN_ONLY', 'DESTINATION_ONLY', 'BOTH']).optional(),
   originLockerId: z.string().uuid().optional(),

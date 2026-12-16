@@ -61,6 +61,7 @@ import ReturnDetail from './pages/ReturnDetail';
 import Claims from './pages/Claims';
 import Fleet from './pages/Fleet';
 import Contracts from './pages/Contracts';
+import PricingGovernance from './pages/PricingGovernance';
 import Manifests from './pages/Manifests';
 import ManifestDetail from './pages/ManifestDetail';
 import Withdrawals from './pages/Withdrawals';
@@ -676,6 +677,18 @@ export default function App() {
             <AdminLayout>
               <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.SUPPORT_MANAGER]}>
                 <Contracts />
+              </RoleGuard>
+            </AdminLayout>
+          </AuthGuard>
+        }
+      />
+      <Route
+        path="/pricing-governance"
+        element={
+          <AuthGuard>
+            <AdminLayout>
+              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.OPERATIONS_MANAGER, UserRole.SUPPORT_MANAGER]}>
+                <PricingGovernance />
               </RoleGuard>
             </AdminLayout>
           </AuthGuard>

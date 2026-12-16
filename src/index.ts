@@ -55,6 +55,7 @@ import { returnsRoutes } from '@modules/returns/routes/index.js';
 import { claimsRoutes } from '@modules/claims/routes/index.js';
 import { vehiclesRoutes } from '@modules/vehicles/routes/index.js';
 import { contractsRoutes } from '@modules/contracts/routes/index.js';
+import { pricingGovernanceRoutes } from '@modules/pricing-governance/routes/index.js';
 import { paymentsRoutes } from '@modules/payments/routes/index.js';
 import { uploadRoutes, localUploadRoutes } from '@modules/upload/routes/index.js';
 import { publicSiteRoutes, adminSiteRoutes } from '@modules/public/routes/index.js';
@@ -441,6 +442,7 @@ export async function buildApp() {
   await app.register(reportingRoutes, { prefix: '/api/v1/reports' });
   await app.register(pricingExtensionRoutes, { prefix: '/api/v1/pricing' });
   await app.register(pricingRoutes, { prefix: '/api/v1/pricing' });
+  await app.register(pricingGovernanceRoutes, { prefix: '/api/v1/pricing-governance' });
   await app.register(routeRoutes, { prefix: '/api/v1/routes' });
   await app.register(customerRoutes, { prefix: '/api/v1/customer' });
   await app.register(publicSettingsRoutes, { prefix: '/api/v1/settings' });

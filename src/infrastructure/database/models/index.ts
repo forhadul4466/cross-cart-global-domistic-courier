@@ -1,4 +1,4 @@
-import mongoose, { Document, Schema } from 'mongoose';
+﻿import mongoose, { Document, Schema } from 'mongoose';
 
 // Re-export address models
 export {
@@ -482,7 +482,7 @@ export interface IMerchant extends Document<any> {
   isActive: boolean;
   codEnabled: boolean;
   codLimit?: number;
-  /** Commercial credit hold — blocks CREDIT bookings until finance clears it. */
+  /** Commercial credit hold â€” blocks CREDIT bookings until finance clears it. */
   creditHold?: boolean;
   creditHoldReason?: string;
   /** Parent account for multi-brand / group hierarchies. */
@@ -617,7 +617,7 @@ export const MerchantPricing = mongoose.model<IMerchantPricing>('MerchantPricing
  * Reusable commercial rate card. A rate card groups zone/weight-band prices
  * that can be attached to a merchant contract; activating a contract syncs
  * the rules into `MerchantPricing`, which the quote/booking engine already
- * consumes — one pricing path, no parallel calculation.
+ * consumes â€” one pricing path, no parallel calculation.
  */
 export interface IRateCardRule {
   zoneType: string;
@@ -860,13 +860,13 @@ export interface IRiderCommissionRule extends Document<any> {
   weightMin: number;
   /** Weight bracket end (kg, inclusive). Null = open-ended. */
   weightMax?: number | null;
-  /** Flat amount per parcel inside the bracket (৳). */
+  /** Flat amount per parcel inside the bracket (à§³). */
   baseAmount: number;
-  /** Extra amount per kg above weightMin (৳). */
+  /** Extra amount per kg above weightMin (à§³). */
   perKgAmount?: number;
   /** Percentage of the collected COD paid to the delivering rider. */
   codCommissionPct?: number;
-  /** Flat bonus when the destination zone is REMOTE (৳). */
+  /** Flat bonus when the destination zone is REMOTE (à§³). */
   remoteBonus?: number;
   priority: number;
   isActive: boolean;
@@ -899,7 +899,7 @@ export interface IApiKey extends Document<any> {
   merchantId: string;
   /** Plaintext key. Only present on legacy rows and the create response; never queried. */
   key?: string;
-  /** sha256(key) hex digest — the only field authentication ever looks up. */
+  /** sha256(key) hex digest â€” the only field authentication ever looks up. */
   keyHash?: string;
   label: string;
   permissions: string[];
@@ -913,7 +913,7 @@ const ApiKeySchema = new Schema<IApiKey>(
     merchantId: { ...ref('Merchant'), required: true },
     // Optional + sparse: after the hash migration rows store only keyHash.
     key: { type: String, unique: true, sparse: true },
-    // sha256(key) — authentication queries `{ keyHash, isActive: true }`,
+    // sha256(key) â€” authentication queries `{ keyHash, isActive: true }`,
     // which is served by the unique keyHash_1 index below.
     keyHash: { type: String, unique: true, sparse: true },
     label: { type: String, required: true },
@@ -1766,7 +1766,7 @@ export interface IParcel extends Document<any> {
   deliveryCharge?: number;
   /** How the sender pays the company charge: wallet at booking or cash to pickup rider. */
   deliveryChargePaymentMethod?: 'WALLET' | 'CASH' | 'CREDIT';
-  /** PAID (wallet) → PENDING_PICKUP → COLLECTED → DEPOSIT_PENDING → DEPOSITED/SETTLED. */
+  /** PAID (wallet) â†’ PENDING_PICKUP â†’ COLLECTED â†’ DEPOSIT_PENDING â†’ DEPOSITED/SETTLED. */
   deliveryChargeStatus?: string;
   /** Active merchant contract used when the charge was booked on credit. */
   creditContractId?: string;
@@ -1781,6 +1781,10 @@ export interface IParcel extends Document<any> {
   /** Which pricing tier produced the charge (audit trail for disputes). */
   pricingSource?: 'MERCHANT_ZONE' | 'MERCHANT_DEFAULT' | 'GLOBAL_RULE' | 'BUILT_IN';
   discountAmount?: number;
+  /** Promotion applied at booking; the code is kept for invoice disputes. */
+  promotionCode?: string;
+  promotionId?: string;
+  promotionDiscount?: number;
   // ---- Rider commission snapshot (fixed at booking, locked at hub receive) ----
   riderPickupCommission?: number;
   riderDeliveryCommission?: number;
@@ -1950,6 +1954,9 @@ const ParcelSchema = new Schema<IParcel>(
       enum: ['MERCHANT_ZONE', 'MERCHANT_DEFAULT', 'GLOBAL_RULE', 'BUILT_IN'],
     },
     discountAmount: Number,
+    promotionCode: String,
+    promotionId: String,
+    promotionDiscount: Number,
     // ---- Rider commission snapshot (fixed at booking, locked at hub receive) ----
     /** Pickup commission for the pickup rider (fixed at booking). */
     riderPickupCommission: Number,
@@ -1959,7 +1966,7 @@ const ParcelSchema = new Schema<IParcel>(
     riderCodCommissionPct: Number,
     riderPickupCommissionRuleId: String,
     riderDeliveryCommissionRuleId: String,
-    /** PENDING (booked) → CONFIRMED (hub receive) → EARNED (delivery paid). */
+    /** PENDING (booked) â†’ CONFIRMED (hub receive) â†’ EARNED (delivery paid). */
     riderCommissionStatus: {
       type: String,
       enum: ['PENDING', 'CONFIRMED', 'EARNED'],
@@ -4703,3 +4710,207 @@ export const VehicleMaintenance = mongoose.model<IVehicleMaintenance>(
   'VehicleMaintenance',
   VehicleMaintenanceSchema,
 );
+
+// ---------------------------------------------------------------------------
+// Pricing governance: promotions, change approval, price versions
+// ---------------------------------------------------------------------------
+
+/**
+ * A promotional discount that can be applied to a quote or a booking. The
+ * engine never calculates prices itself: promotions only reduce the delivery
+ * charge or COD fee produced by the normal pricing path, and redemptions are
+ * recorded so usage limits can be enforced.
+ */
+export interface IPromotion extends Document<any> {
+  _id: string;
+  code: string;
+  name: string;
+  description?: string;
+  type: 'PERCENTAGE' | 'FIXED' | 'FREE_DELIVERY';
+  value: number;
+  appliesTo: 'DELIVERY_CHARGE' | 'COD_FEE';
+  audience: 'ALL' | 'CUSTOMER' | 'MERCHANT';
+  merchantId?: string;
+  zoneTypes: string[];
+  serviceTypes: string[];
+  minOrderValue?: number;
+  maxDiscount?: number;
+  startsAt?: Date;
+  endsAt?: Date;
+  totalUsageLimit?: number;
+  perMerchantLimit?: number;
+  usageCount: number;
+  status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'EXPIRED';
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const PromotionSchema = new Schema<IPromotion>(
+  {
+    _id: uuid,
+    code: { type: String, required: true },
+    name: { type: String, required: true },
+    description: String,
+    type: {
+      type: String,
+      enum: ['PERCENTAGE', 'FIXED', 'FREE_DELIVERY'],
+      required: true,
+    },
+    value: { type: Number, default: 0 },
+    appliesTo: {
+      type: String,
+      enum: ['DELIVERY_CHARGE', 'COD_FEE'],
+      default: 'DELIVERY_CHARGE',
+    },
+    audience: {
+      type: String,
+      enum: ['ALL', 'CUSTOMER', 'MERCHANT'],
+      default: 'ALL',
+    },
+    merchantId: String,
+    zoneTypes: { type: [String], default: [] },
+    serviceTypes: { type: [String], default: [] },
+    minOrderValue: Number,
+    maxDiscount: Number,
+    startsAt: Date,
+    endsAt: Date,
+    totalUsageLimit: Number,
+    perMerchantLimit: Number,
+    usageCount: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['DRAFT', 'ACTIVE', 'PAUSED', 'EXPIRED'],
+      default: 'DRAFT',
+    },
+    createdBy: String,
+    updatedBy: String,
+  },
+  { timestamps: true, collection: 'promotions' },
+);
+PromotionSchema.index({ code: 1 }, { unique: true });
+PromotionSchema.index({ status: 1, startsAt: 1, endsAt: 1 });
+PromotionSchema.index({ merchantId: 1, status: 1 });
+export const Promotion = mongoose.model<IPromotion>('Promotion', PromotionSchema);
+
+/** One promotion use, written in the booking transaction. */
+export interface IPromotionRedemption extends Document<any> {
+  _id: string;
+  promotionId: string;
+  promotionCode: string;
+  merchantId?: string;
+  customerId?: string;
+  parcelId?: string;
+  discountAmount: number;
+  createdAt: Date;
+}
+
+const PromotionRedemptionSchema = new Schema<IPromotionRedemption>(
+  {
+    _id: uuid,
+    promotionId: { ...ref('Promotion'), required: true },
+    promotionCode: { type: String, required: true },
+    merchantId: String,
+    customerId: String,
+    parcelId: String,
+    discountAmount: { type: Number, default: 0 },
+  },
+  { timestamps: { createdAt: true, updatedAt: false }, collection: 'promotion_redemptions' },
+);
+PromotionRedemptionSchema.index({ promotionId: 1, createdAt: -1 });
+PromotionRedemptionSchema.index({ promotionId: 1, merchantId: 1 });
+PromotionRedemptionSchema.index({ parcelId: 1 });
+export const PromotionRedemption = mongoose.model<IPromotionRedemption>(
+  'PromotionRedemption',
+  PromotionRedemptionSchema,
+);
+
+/**
+ * A proposed manual price list for one merchant. Finance agents and operations
+ * can propose; only commercial approvers can apply. The approval writes the
+ * rules into `merchant_pricing` and snapshots a new `PricingVersion`.
+ */
+export interface IPricingChangeRequest extends Document<any> {
+  _id: string;
+  merchantId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  rules: Record<string, any>[];
+  reason?: string;
+  requestedBy: string;
+  requestedByName?: string;
+  reviewedBy?: string;
+  reviewNote?: string;
+  reviewedAt?: Date;
+  appliedVersionId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const PricingChangeRequestSchema = new Schema<IPricingChangeRequest>(
+  {
+    _id: uuid,
+    merchantId: { ...ref('Merchant'), required: true },
+    status: {
+      type: String,
+      enum: ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'],
+      default: 'PENDING',
+    },
+    rules: { type: [Schema.Types.Mixed] as any, default: [] },
+    reason: String,
+    requestedBy: { type: String, required: true },
+    requestedByName: String,
+    reviewedBy: String,
+    reviewNote: String,
+    reviewedAt: Date,
+    appliedVersionId: String,
+  },
+  { timestamps: true, collection: 'pricing_change_requests' },
+);
+PricingChangeRequestSchema.index({ merchantId: 1, status: 1, createdAt: -1 });
+PricingChangeRequestSchema.index({ status: 1, createdAt: -1 });
+export const PricingChangeRequest = mongoose.model<IPricingChangeRequest>(
+  'PricingChangeRequest',
+  PricingChangeRequestSchema,
+);
+
+/**
+ * Immutable snapshot of a merchant's active manual price list. `source`
+ * records why the version was written (direct edit, approved request, restore,
+ * or rate-card sync). Contract-sourced rows are managed by contracts and are
+ * not part of the snapshot, so restoring a version never resurrects an old
+ * contract tariff.
+ */
+export interface IPricingVersion extends Document<any> {
+  _id: string;
+  merchantId: string;
+  version: number;
+  source: 'MANUAL' | 'APPROVAL' | 'RESTORE';
+  rules: Record<string, any>[];
+  note?: string;
+  createdBy?: string;
+  changeRequestId?: string;
+  createdAt: Date;
+}
+
+const PricingVersionSchema = new Schema<IPricingVersion>(
+  {
+    _id: uuid,
+    merchantId: { ...ref('Merchant'), required: true },
+    version: { type: Number, required: true },
+    source: {
+      type: String,
+      enum: ['MANUAL', 'APPROVAL', 'RESTORE'],
+      default: 'MANUAL',
+    },
+    rules: { type: [Schema.Types.Mixed] as any, default: [] },
+    note: String,
+    createdBy: String,
+    changeRequestId: String,
+  },
+  { timestamps: { createdAt: true, updatedAt: false }, collection: 'pricing_versions' },
+);
+PricingVersionSchema.index({ merchantId: 1, version: -1 });
+PricingVersionSchema.index({ createdAt: -1 });
+export const PricingVersion = mongoose.model<IPricingVersion>('PricingVersion', PricingVersionSchema);
+

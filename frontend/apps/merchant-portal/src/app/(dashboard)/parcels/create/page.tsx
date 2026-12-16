@@ -50,6 +50,7 @@ const parcelSchema = z.object({
   destinationLockerId: z.string().optional(),
   lockerSize: z.enum(['SMALL', 'MEDIUM', 'LARGE', 'XLARGE']).default('MEDIUM'),
   lockerFeePayer: z.enum(['SENDER', 'RECEIVER']).default('SENDER'),
+  promotionCode: z.string().max(32).optional(),
 });
 
 type ParcelForm = z.infer<typeof parcelSchema>;
@@ -117,8 +118,14 @@ function CreateParcelInner() {
       lockerFeePayer: 'SENDER',
       originLockerId: '',
       destinationLockerId: '',
+      promotionCode: '',
     },
   });
+
+  // Promotion code is applied explicitly so typos never silently change the
+  // quote: the preview and the booking both use the confirmed code.
+  const [promotionInput, setPromotionInput] = useState('');
+  const [promotionCode, setPromotionCode] = useState('');
 
   const storeId = methods.watch('storeId');
   const selectedStore = (stores as any[]).find((s) => s.id === storeId);
@@ -180,7 +187,7 @@ function CreateParcelInner() {
   const codNum = parseFloat(codAmount) || 0;
 
   const { data: quoteData, isFetching: quoteFetching } = useQuery({
-    queryKey: ['merchant-quote', merchantId, weightNum, codNum, addressSelection?.areaId, addressSelection?.zoneCode, priority, packageType],
+    queryKey: ['merchant-quote', merchantId, weightNum, codNum, addressSelection?.areaId, addressSelection?.zoneCode, priority, packageType, promotionCode],
     queryFn: () => merchantsApi.getQuote(merchantId, {
       weight: weightNum,
       distance: 0,
@@ -189,6 +196,7 @@ function CreateParcelInner() {
       zone: addressSelection?.zoneCode || recipientDistrict,
       serviceType: priority === 'SCHEDULED' ? 'STANDARD' : priority,
       packageType,
+      promotionCode: promotionCode || undefined,
     }),
     enabled: !!merchantId && weightNum > 0 && !!addressSelection?.areaId,
   });
@@ -248,6 +256,11 @@ function CreateParcelInner() {
     document.querySelector(`[name="${name}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const applyPromotion = () => {
+    const next = promotionInput.trim().toUpperCase();
+    setPromotionCode(next);
+  };
+
   const onSubmit = async (data: ParcelForm) => {
     if (!merchantId) {
       toast.error('No merchant account linked', 'Please re-login to continue.');
@@ -271,6 +284,10 @@ function CreateParcelInner() {
     }
     if (needsDestinationLocker && !destinationLocker) {
       toast.error('Select a destination locker', 'Choose a destination locker or disable locker booking.');
+      return;
+    }
+    if (promotionCode && quoteData?.promotionError) {
+      toast.error('Promotion not applied', quoteData.promotionError);
       return;
     }
     if (data.paymentMethod === 'WALLET' && quoteData && walletBalance < (quoteData.totalCharge ?? 0)) {
@@ -311,6 +328,7 @@ function CreateParcelInner() {
         paymentMethod: data.paymentMethod,
         deliveryChargePaymentMethod: data.paymentMethod === 'WALLET' ? 'WALLET' : 'CASH',
         deliveryNote: data.deliveryNote || '',
+        promotionCode: promotionCode || undefined,
         ...(lockerMode !== 'NONE'
           ? {
               originLockerId: needsOriginLocker ? originLocker?.id : undefined,
@@ -767,10 +785,39 @@ function CreateParcelInner() {
                       <span className="text-ink-600">VAT (5%)</span>
                       <span className="font-medium text-ink-900">{formatCurrency(quoteData.vatAmount ?? 0)}</span>
                     </div>
+                    {typeof quoteData.discountAmount === 'number' && quoteData.discountAmount > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-ink-600">Promotion discount</span>
+                        <span className="font-medium text-brand-700">-{formatCurrency(quoteData.discountAmount)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-ink-600">Total</span>
                       <span className="font-bold text-brand-700">{formatCurrency(quoteData.totalCharge ?? 0)}</span>
                     </div>
+                  </div>
+                  <div className="pt-2 border-t border-ink-200 space-y-2">
+                    <label className="mp-label" htmlFor="promotionCode">Promotion code</label>
+                    <div className="flex gap-2">
+                      <input
+                        id="promotionCode"
+                        className="mp-input flex-1"
+                        value={promotionInput}
+                        onChange={(e) => setPromotionInput(e.target.value.toUpperCase())}
+                        placeholder="e.g. SAVE20"
+                      />
+                      <button type="button" className="mp-btn-secondary" onClick={applyPromotion}>
+                        Apply
+                      </button>
+                    </div>
+                    {promotionCode && quoteData?.promotion && (
+                      <p className="text-xs text-brand-700">
+                        {promotionCode} applied — you save {formatCurrency(quoteData.discountAmount ?? 0)}.
+                      </p>
+                    )}
+                    {promotionCode && quoteData?.promotionError && (
+                      <p className="text-xs text-red-600">{quoteData.promotionError}</p>
+                    )}
                   </div>
                   <div className="pt-2 border-t border-ink-200">
                     <p className="text-xs text-ink-500">

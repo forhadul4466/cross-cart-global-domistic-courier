@@ -277,6 +277,36 @@ or adjustment entry instead`. Corrections must be posted as `REVERSAL` or
 
 Existing `/pricing` rules, `/pricing/quote` and public quote endpoints unchanged.
 
+#### Pricing governance (`/pricing-governance`)
+
+Reads: `SUPER_ADMIN`, `ADMIN`, `FINANCE_MANAGER`, `FINANCE_AGENT`,
+`OPERATIONS_MANAGER`, `SUPPORT_MANAGER`. Promotion/approval writes:
+`SUPER_ADMIN`, `ADMIN`, `FINANCE_MANAGER`. Price-change requests: also
+`FINANCE_AGENT`, `OPERATIONS_MANAGER`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET/POST | `/pricing-governance/promotions` | List/create promotions (`code`, `name`, `type PERCENTAGE|FIXED|FREE_DELIVERY`, `value`, `appliesTo DELIVERY_CHARGE|COD_FEE`, `audience`, filters, limits, schedule) |
+| GET/PUT | `/pricing-governance/promotions/:id` | Detail/update (code immutable) |
+| PATCH | `/pricing-governance/promotions/:id/status` | `DRAFT`, `ACTIVE`, `PAUSED`, `EXPIRED` |
+| POST | `/pricing-governance/promotions/validate` | Evaluate a code without consuming a use (`valid`, `discountAmount`, customer-safe `reason`) |
+| GET | `/pricing-governance/promotions/:id/redemptions` | Redemption log |
+| GET/POST | `/pricing-governance/pricing-changes` | List/propose manual price list (`merchantId`, `rules`, `reason`); one `PENDING` per merchant |
+| GET | `/pricing-governance/pricing-changes/:id` | Detail with merchant and requester |
+| POST | `/pricing-governance/pricing-changes/:id/approve` | Apply bands + write `APPROVAL` version (self-approval blocked except `SUPER_ADMIN`) |
+| POST | `/pricing-governance/pricing-changes/:id/reject` | Reject with required `reviewNote` |
+| POST | `/pricing-governance/pricing-changes/:id/withdraw` | Requester cancels a pending request (`WITHDRAWN`) |
+| GET | `/pricing-governance/merchants/:merchantId/pricing/versions` | Paginated manual-price versions |
+| GET | `/pricing-governance/pricing-versions/:id` | Version detail with rules |
+| POST | `/pricing-governance/pricing-versions/:id/restore` | Re-apply a version as a new `RESTORE` version; `RATE_CARD` rows untouched |
+
+`PUT /merchants/:id/pricing` now writes a `MANUAL` version and only updates
+non-rate-card rows. `POST /parcels` and `GET /merchants/:id/pricing/quote`
+accept an optional `promotionCode`; booking stores `discountAmount`,
+`promotionCode`, `promotionId` and `promotionDiscount`, and redeems the use in
+the booking transaction. VAT is recomputed on the discounted delivery/COD
+charges.
+
 ### 9.2 Hubs
 
 | Method | Endpoint | Purpose |

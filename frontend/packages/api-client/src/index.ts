@@ -1145,6 +1145,39 @@ export const pricingApi = {
   quoteRule: (params: Record<string, any>) => request<any>({ url: '/pricing/rules/quote', method: 'GET', params }),
 };
 
+// ===== Pricing governance: promotions, approvals, versions =====
+export const pricingGovernanceApi = {
+  listPromotions: (params?: Record<string, any>) =>
+    paginated<any>({ url: '/pricing-governance/promotions', method: 'GET', params }),
+  getPromotion: (id: string) => request<any>({ url: `/pricing-governance/promotions/${id}`, method: 'GET' }),
+  createPromotion: (data: any) => request<any>({ url: '/pricing-governance/promotions', method: 'POST', data }),
+  updatePromotion: (id: string, data: any) =>
+    request<any>({ url: `/pricing-governance/promotions/${id}`, method: 'PUT', data }),
+  changePromotionStatus: (id: string, status: string) =>
+    request<any>({ url: `/pricing-governance/promotions/${id}/status`, method: 'PATCH', data: { status } }),
+  validatePromotion: (data: any) =>
+    request<any>({ url: '/pricing-governance/promotions/validate', method: 'POST', data }),
+  listRedemptions: (id: string, params?: Record<string, any>) =>
+    paginated<any>({ url: `/pricing-governance/promotions/${id}/redemptions`, method: 'GET', params }),
+
+  listChanges: (params?: Record<string, any>) =>
+    paginated<any>({ url: '/pricing-governance/pricing-changes', method: 'GET', params }),
+  getChange: (id: string) => request<any>({ url: `/pricing-governance/pricing-changes/${id}`, method: 'GET' }),
+  createChange: (data: any) => request<any>({ url: '/pricing-governance/pricing-changes', method: 'POST', data }),
+  approveChange: (id: string, reviewNote?: string) =>
+    request<any>({ url: `/pricing-governance/pricing-changes/${id}/approve`, method: 'POST', data: { reviewNote } }),
+  rejectChange: (id: string, reviewNote: string) =>
+    request<any>({ url: `/pricing-governance/pricing-changes/${id}/reject`, method: 'POST', data: { reviewNote } }),
+  withdrawChange: (id: string, reviewNote?: string) =>
+    request<any>({ url: `/pricing-governance/pricing-changes/${id}/withdraw`, method: 'POST', data: { reviewNote } }),
+
+  listVersions: (merchantId: string, params?: Record<string, any>) =>
+    request<any>({ url: `/pricing-governance/merchants/${merchantId}/pricing/versions`, method: 'GET', params }),
+  getVersion: (id: string) => request<any>({ url: `/pricing-governance/pricing-versions/${id}`, method: 'GET' }),
+  restoreVersion: (id: string) =>
+    request<any>({ url: `/pricing-governance/pricing-versions/${id}/restore`, method: 'POST' }),
+};
+
 // ===== Customer Wallet API (staff views; customer portal uses its own lib/api.ts) =====
 export const customerWalletApi = {
   listWallets: (params?: Record<string, any>) => paginated<any>({ url: '/customer/wallet/admin/wallets', method: 'GET', params }),
