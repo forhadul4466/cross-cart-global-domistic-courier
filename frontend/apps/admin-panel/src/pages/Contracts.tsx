@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { contractsApi, merchantsApi } from '@crosscart/api-client';
+import { useAuth } from '@crosscart/auth';
 import { useDebounce, usePagination } from '@crosscart/hooks';
 import {
   Badge, Button, Card, CardContent, DataTable, Input, Modal, PageHeader, Select, StatCard, Tabs, TabList, Tab, TabPanel,
@@ -88,6 +89,8 @@ const emptyRateCard = {
 
 export default function Contracts() {
   const queryClient = useQueryClient();
+  const currentUser = useAuth((s) => s.user);
+  const canWrite = ['SUPER_ADMIN', 'ADMIN', 'FINANCE_MANAGER'].includes(String(currentUser?.role));
   const [tab, setTab] = useState('contracts');
   const { page, setPage, queryParams } = usePagination();
   const [searchText, setSearchText] = useState('');
@@ -372,15 +375,19 @@ export default function Contracts() {
       cell: (info) => (
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="xs" icon={<CreditCard className="h-4 w-4" />} title="View credit" onClick={() => setDetail(info.row.original)} />
-          <Button variant="ghost" size="xs" icon={<Pencil className="h-4 w-4" />} title="Edit" onClick={() => openEdit(info.row.original)} />
-          <Button variant="ghost" size="xs" icon={<RefreshCw className="h-4 w-4" />} title="Renew" onClick={() => {
-            setRenewFor(info.row.original);
-            setRenewEndDate('');
-          }} />
+          {canWrite && (
+            <>
+              <Button variant="ghost" size="xs" icon={<Pencil className="h-4 w-4" />} title="Edit" onClick={() => openEdit(info.row.original)} />
+              <Button variant="ghost" size="xs" icon={<RefreshCw className="h-4 w-4" />} title="Renew" onClick={() => {
+                setRenewFor(info.row.original);
+                setRenewEndDate('');
+              }} />
+            </>
+          )}
         </div>
       ),
     }),
-  ], []);
+  ], [canWrite]);
 
   const rateColumns = useMemo(() => [
     columnHelper.accessor('name', {
@@ -413,29 +420,35 @@ export default function Contracts() {
       header: '',
       cell: (info) => (
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="xs" icon={<Pencil className="h-4 w-4" />} title="Edit" onClick={() => openRateEdit(info.row.original)} />
-          <Button variant="ghost" size="xs" icon={<Copy className="h-4 w-4" />} title="Duplicate" onClick={() => duplicateRateMutation.mutate(info.row.original.id)} />
-          <Button
-            variant="ghost"
-            size="xs"
-            icon={<Archive className="h-4 w-4" />}
-            title="Archive"
-            disabled={info.row.original.status === 'ARCHIVED'}
-            onClick={() => setArchiveFor(info.row.original)}
-          />
+          {canWrite && (
+            <>
+              <Button variant="ghost" size="xs" icon={<Pencil className="h-4 w-4" />} title="Edit" onClick={() => openRateEdit(info.row.original)} />
+              <Button variant="ghost" size="xs" icon={<Copy className="h-4 w-4" />} title="Duplicate" onClick={() => duplicateRateMutation.mutate(info.row.original.id)} />
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Archive className="h-4 w-4" />}
+                title="Archive"
+                disabled={info.row.original.status === 'ARCHIVED'}
+                onClick={() => setArchiveFor(info.row.original)}
+              />
+            </>
+          )}
         </div>
       ),
     }),
-  ], []);
+  ], [canWrite]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Contracts & credit"
         subtitle="Commercial agreements, payment terms, credit limits and customer rate cards."
-        actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={tab === 'contracts' ? openCreate : openRateCreate}>
-          {tab === 'contracts' ? 'New contract' : 'New rate card'}
-        </Button>}
+        actions={canWrite ? (
+          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={tab === 'contracts' ? openCreate : openRateCreate}>
+            {tab === 'contracts' ? 'New contract' : 'New rate card'}
+          </Button>
+        ) : undefined}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -616,16 +629,18 @@ export default function Contracts() {
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-semibold">Credit position</h4>
-                  <Button
-                    size="xs"
-                    variant={creditQuery.data?.onHold ? 'success' : 'danger'}
-                    onClick={() => {
-                      setHoldFor(detail);
-                      setHoldReason(creditQuery.data?.creditHoldReason || '');
-                    }}
-                  >
-                    {creditQuery.data?.onHold ? 'Clear credit hold' : 'Place credit hold'}
-                  </Button>
+                  {canWrite && (
+                    <Button
+                      size="xs"
+                      variant={creditQuery.data?.onHold ? 'success' : 'danger'}
+                      onClick={() => {
+                        setHoldFor(detail);
+                        setHoldReason(creditQuery.data?.creditHoldReason || '');
+                      }}
+                    >
+                      {creditQuery.data?.onHold ? 'Clear credit hold' : 'Place credit hold'}
+                    </Button>
+                  )}
                 </div>
                 {creditQuery.isLoading ? (
                   <p className="text-sm text-muted-foreground">Loading credit summary…</p>
@@ -657,8 +672,12 @@ export default function Contracts() {
 
             {detail.notes && <div><p className="text-sm text-muted-foreground">Notes</p><p className="text-sm whitespace-pre-wrap">{detail.notes}</p></div>}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setDetail(null); openEdit(detail); }}>Edit</Button>
-              <Button variant="primary" onClick={() => setRenewFor(detail)}>Renew</Button>
+              {canWrite && (
+                <>
+                  <Button variant="outline" onClick={() => { setDetail(null); openEdit(detail); }}>Edit</Button>
+                  <Button variant="primary" onClick={() => setRenewFor(detail)}>Renew</Button>
+                </>
+              )}
             </div>
           </div>
         )}

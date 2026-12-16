@@ -142,7 +142,7 @@ export const protectedRoutes = [
   { path: '/withdrawals', label: 'Withdrawals', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
   { path: '/deposits', label: 'Deposits', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
   { path: '/invoices', label: 'Invoices', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
-  { path: '/contracts', label: 'Contracts & Credit', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
+  { path: '/contracts', label: 'Contracts & Credit', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.SUPPORT_MANAGER] },
   { path: '/commission', label: 'Commission', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER] },
   { path: '/support', label: 'Support', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.SUPPORT_MANAGER, UserRole.SUPPORT_AGENT] },
   { path: '/notifications', label: 'Notifications', roles: [UserRole.SUPER_ADMIN, UserRole.ADMIN] },

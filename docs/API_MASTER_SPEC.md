@@ -403,7 +403,75 @@ transitions; `FinancialLedger` enforces this at the Mongoose middleware layer.
 
 ---
 
-## 12. Error & Validation Conventions
+## 12. Merchant Contracts, Credit & CRM
+
+### 12.1 Roles
+
+- Read: `SUPER_ADMIN`, `ADMIN`, `FINANCE_MANAGER`, `FINANCE_AGENT`,
+  `SUPPORT_MANAGER`.
+- Write (contracts, rate cards, credit hold): `SUPER_ADMIN`, `ADMIN`,
+  `FINANCE_MANAGER`.
+- CRM write: `SUPER_ADMIN`, `ADMIN`, `SUPPORT_MANAGER`, `SUPPORT_AGENT`.
+- Merchant self-service reads its own contracts/credit via `/me/*` endpoints.
+
+### 12.2 Contracts
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/contracts` | List contracts (`merchantId`, `status`, `paymentTerms`, `search`, `expiringDays`) |
+| POST | `/contracts` | Create contract (`merchantId`, `title` required); returns `{ contract, credit }` |
+| GET | `/contracts/:id` | Contract detail + credit summary |
+| PUT | `/contracts/:id` | Update terms, dates, limit, rate card, status |
+| PATCH | `/contracts/:id/status` | Change status (`DRAFT/PENDING_SIGNATURE/ACTIVE/EXPIRED/TERMINATED`) |
+| POST | `/contracts/:id/renew` | Extend `endDate`, optionally limit/payment terms; reactivates |
+| GET | `/contracts/stats` | Aggregate contracts, expiring, holds, approved limits |
+| GET | `/contracts/me/contracts` | Merchant's own contracts |
+| GET | `/contracts/me/credit` | Merchant's own credit position |
+
+### 12.3 Rate cards
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/contracts/rate-cards` | List cards (`status`, `search`) |
+| POST | `/contracts/rate-cards` | Create card with zone/weight rules |
+| GET | `/contracts/rate-cards/:id` | Card detail |
+| PUT | `/contracts/rate-cards/:id` | Update card; re-syncs attached active contracts |
+| POST | `/contracts/rate-cards/:id/archive` | Archive; removes its pricing from active contracts |
+| POST | `/contracts/rate-cards/:id/duplicate` | Copy as `DRAFT` |
+
+Rules require `zoneType` in `LOCAL`, `IN_CITY`, `IN_DIVISION`,
+`OUT_OF_DIVISION`, `weightMax >= weightMin` and a non-negative `basePrice`.
+Sync writes only `source: RATE_CARD` rows in `merchant_pricing`, applying
+`basePrice * (1 - discountPct/100)` with `minCharge` as the floor. Terminating
+or expiring the primary contract removes those rows; manual pricing survives.
+
+### 12.4 Credit control
+
+- The primary contract is the latest `ACTIVE` contract for the merchant.
+- Exposure = unpaid invoices (`PENDING`, `SENT`, `OVERDUE`) + unbilled
+  `CREDIT` parcels (in-flight, or delivered after the last invoice period).
+- `GET /contracts/merchants/:merchantId/credit` returns limit, exposure,
+  unbilled, available, utilisation, hold state and status
+  (`OK/NEAR_LIMIT/OVER_LIMIT/HOLD/PREPAID`).
+- `PUT /contracts/merchants/:merchantId/credit-hold` sets/clears the hold;
+  a hold blocks new `CREDIT` bookings immediately.
+- Parcel booking with `paymentMethod: CREDIT` requires an active contract, a
+  positive limit, no hold and enough available credit. Approved parcels store
+  `deliveryChargePaymentMethod: CREDIT`, `deliveryChargeStatus:
+  PENDING_INVOICE`, `paymentStatus: UNPAID` and `creditContractId`.
+
+### 12.5 CRM
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/contracts/merchants/:merchantId/crm` | Timeline (`type`, `page`, `limit`) |
+| POST | `/contracts/merchants/:merchantId/crm` | Log call/email/meeting/note/complaint/follow-up |
+| PATCH | `/contracts/crm/:id` | Update activity |
+| DELETE | `/contracts/crm/:id` | Delete activity |
+
+---
+
+## 13. Error & Validation Conventions
 
 - 400 `BAD_REQUEST` — malformed input / invalid business transition.
 - 401 `UNAUTHORIZED` — missing/invalid JWT or API key.
@@ -415,4 +483,5 @@ transitions; `FinancialLedger` enforces this at the Mongoose middleware layer.
   and surfaced without leaking internals.
 
 All new routes are implemented under `src/modules/*` and covered by
-`tests/integration/enterprise-modules.test.ts`.
+`tests/integration/enterprise-modules.test.ts` and
+`tests/integration/contracts-credit.test.ts`.

@@ -674,7 +674,7 @@ export default function App() {
         element={
           <AuthGuard>
             <AdminLayout>
-              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER]}>
+              <RoleGuard allowedRoles={[UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.FINANCE_MANAGER, UserRole.FINANCE_AGENT, UserRole.SUPPORT_MANAGER]}>
                 <Contracts />
               </RoleGuard>
             </AdminLayout>
