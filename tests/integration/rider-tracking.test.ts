@@ -663,4 +663,101 @@ describe('rider live tracking lifecycle + scoping', () => {
     const recentCount = await RiderLocation.countDocuments({ riderId: rider1Id });
     expect(recentCount).toBeGreaterThanOrEqual(3);
   });
+
+  it('moves automatic shipment association to the next active delivery after a parcel completes', async () => {
+    const rider3 = await createAccount({
+      role: 'RIDER',
+      phone: '+8801977000008',
+      fullName: 'Rider Three',
+      hubId: HUB_A,
+    });
+    const rider3Doc = await Rider.create({
+      userId: rider3.id,
+      phone: '+8801977000008',
+      hubId: HUB_A,
+      status: 'OFFLINE',
+    });
+    const rider3Id = String(rider3Doc._id);
+
+    const makeParcel = (suffix: string, status: string) =>
+      Parcel.create({
+        trackingNumber: `CC-ASSOC-${suffix}-${Date.now()}`,
+        senderName: 'Sender',
+        senderPhone: '+8801700000040',
+        recipientName: 'Recipient',
+        recipientPhone: '+8801700000041',
+        recipientAddress: 'House 4, Dhaka',
+        recipientCity: 'Dhaka',
+        recipientDistrict: 'Dhaka',
+        recipientDivision: 'Dhaka',
+        weight: 1,
+        status,
+        deliveryAssignedTo: rider3Id,
+      });
+
+    const parcelA = await makeParcel('A', 'OUT_FOR_DELIVERY');
+    const parcelB = await makeParcel('B', 'RIDER_ASSIGNED');
+    const assignmentA = await DeliveryAssignment.create({
+      parcelId: String(parcelA._id),
+      riderId: rider3Id,
+      assignedBy: 'test',
+      status: 'IN_TRANSIT',
+    });
+    await DeliveryAssignment.create({
+      parcelId: String(parcelB._id),
+      riderId: rider3Id,
+      assignedBy: 'test',
+      status: 'ASSIGNED',
+    });
+    const headers = authHeaders(rider3.headers);
+
+    const start = await app.inject({
+      method: 'POST',
+      url: '/api/v1/rider/tracking/start',
+      headers,
+      payload: {},
+    });
+    expect(start.statusCode).toBe(201);
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/rider/tracking/location',
+      headers,
+      payload: {
+        latitude: 23.801,
+        longitude: 90.401,
+        shipmentId: String(parcelA._id),
+        sampleId: 'assoc-sample-1',
+      },
+    });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().data.shipmentId).toBe(String(parcelA._id));
+
+    // Complete parcel A; the next sample must attach to parcel B instead.
+    await Parcel.updateOne({ _id: parcelA._id }, { $set: { status: 'DELIVERED' } });
+    await DeliveryAssignment.updateOne({ _id: assignmentA._id }, { $set: { status: 'DELIVERED' } });
+
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/v1/rider/tracking/location',
+      headers,
+      payload: {
+        latitude: 23.802,
+        longitude: 90.402,
+        sampleId: 'assoc-sample-2',
+      },
+    });
+    expect(second.statusCode).toBe(200);
+    expect(second.json().data.shipmentId).toBe(String(parcelB._id));
+    expect(second.json().data.session.currentShipmentId).toBe(String(parcelB._id));
+
+    const stop = await app.inject({
+      method: 'POST',
+      url: '/api/v1/rider/tracking/stop',
+      headers,
+      payload: { reason: 'Done' },
+    });
+    expect(stop.statusCode).toBe(200);
+    expect(stop.json().data.session.status).toBe('COMPLETED');
+  });
 });

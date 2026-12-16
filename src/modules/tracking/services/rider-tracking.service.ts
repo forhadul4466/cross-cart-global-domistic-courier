@@ -495,15 +495,37 @@ export class RiderTrackingService {
 
     if (session?.currentShipmentId) {
       const existing = await Parcel.findById(session.currentShipmentId)
-        .select('_id trackingNumber merchantId currentHubId status')
+        .select('_id trackingNumber merchantId currentHubId status deliveryAssignedTo pickupAssignedTo')
         .lean();
       if (existing) {
-        return {
-          id: String((existing as any)._id),
-          trackingNumber: (existing as any).trackingNumber,
-          merchantId: (existing as any).merchantId,
-          hubId: (existing as any).currentHubId ?? rider.hubId ?? null,
-        };
+        const parcelStatus = String((existing as any).status || '').toUpperCase();
+        const terminalStatus = [
+          'DELIVERED',
+          'CANCELLED',
+          'RETURNED',
+          'FAILED_DELIVERY',
+          'RETURN_REQUESTED',
+          'RETURN_IN_TRANSIT',
+        ].includes(parcelStatus);
+        const stillAssigned =
+          String((existing as any).deliveryAssignedTo || (existing as any).pickupAssignedTo || '') ===
+          String(rider._id);
+        const activeAssignment = await DeliveryAssignment.exists({
+          parcelId: (existing as any)._id,
+          riderId: rider._id,
+          status: { $in: ['ASSIGNED', 'IN_TRANSIT'] },
+        });
+        // Keep following the session's shipment while it is still active and
+        // assigned to this rider; otherwise fall through so the next active
+        // assignment is picked up automatically.
+        if (!terminalStatus && (stillAssigned || Boolean(activeAssignment))) {
+          return {
+            id: String((existing as any)._id),
+            trackingNumber: (existing as any).trackingNumber,
+            merchantId: (existing as any).merchantId,
+            hubId: (existing as any).currentHubId ?? rider.hubId ?? null,
+          };
+        }
       }
     }
 

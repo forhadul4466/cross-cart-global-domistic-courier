@@ -69,7 +69,7 @@ Response: `{ accepted, duplicate, paused, session, location, rider, shipmentId, 
 Additional server-side rules:
 
 - Publishing endpoints (`rider:tracking:*`, legacy `rider:location`) always resolve the rider from the JWT user; a rider cannot publish for another rider ID. The legacy `rider:location` event still allows `ADMIN`/`SUPER_ADMIN`/`HUB_MANAGER`/`HUB_OPERATOR` to forward a location for a specific rider (backwards compatibility).
-- Explicit `shipmentId` on a location must be assigned to the publishing rider (directly via `deliveryAssignedTo`/`pickupAssignedTo` or an `ASSIGNED`/`IN_TRANSIT` `DeliveryAssignment`), otherwise `403`. Without `shipmentId`, the active session shipment or latest active assignment is used.
+- Explicit `shipmentId` on a location must be assigned to the publishing rider (directly via `deliveryAssignedTo`/`pickupAssignedTo` or an `ASSIGNED`/`IN_TRANSIT` `DeliveryAssignment`), otherwise `403`. Without `shipmentId`, the active session shipment or latest active assignment is used; if the session shipment is delivered/cancelled/returned or no longer assigned to the rider, the next active assignment is linked automatically.
 - Public parcel tracking remains privacy-safe; precise live rider positions are only exposed through authorized parcel read endpoints and room-scoped socket events.
 
 ## Socket.IO events
