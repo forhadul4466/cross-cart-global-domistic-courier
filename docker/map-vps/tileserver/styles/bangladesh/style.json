@@ -1,0 +1,230 @@
+{
+  "version": 8,
+  "name": "Cross Cart Local — Bangladesh (Light)",
+  "metadata": {
+    "crosscart:attribution": "© OpenStreetMap contributors",
+    "crosscart:style": "light"
+  },
+  "center": [90.3563, 23.685],
+  "zoom": 6.4,
+  "pitch": 0,
+  "bearing": 0,
+  "sources": {
+    "openmaptiles": {
+      "type": "vector",
+      "tiles": ["https://maps.crosscart.com.bd/tiles/{z}/{x}/{y}.pbf"],
+      "minzoom": 0,
+      "maxzoom": 14,
+      "attribution": "© OpenStreetMap contributors"
+    }
+  },
+  "glyphs": "https://maps.crosscart.com.bd/fonts/{fontstack}/{range}.pbf",
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": { "background-color": "#F8FAF5" }
+    },
+    {
+      "id": "landcover-grass-wood",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "filter": ["match", ["get", "class"], ["grass", "wood", "farmland", "wetland"], true, false],
+      "paint": {
+        "fill-color": ["match", ["get", "class"], "wood", "#BBF7D0", "farmland", "#ECFCCB", "wetland", "#BAE6FD", "#DCFCE7"],
+        "fill-opacity": 0.75
+      }
+    },
+    {
+      "id": "landuse-green",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landuse",
+      "filter": ["match", ["get", "class"], ["park", "cemetery", "stadium", "pitch", "garden"], true, false],
+      "paint": { "fill-color": "#D9F99D", "fill-opacity": 0.55 }
+    },
+    {
+      "id": "landuse-built",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landuse",
+      "filter": ["match", ["get", "class"], ["residential", "commercial", "industrial", "retail", "school", "university", "hospital"], true, false],
+      "paint": { "fill-color": "#EEF2F6", "fill-opacity": 0.65 }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "paint": { "fill-color": "#A5D8F3", "fill-outline-color": "#7CC4E8" }
+    },
+    {
+      "id": "waterway",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "waterway",
+      "paint": {
+        "line-color": "#7CC4E8",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2.2]
+      }
+    },
+    {
+      "id": "building",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "building",
+      "minzoom": 13,
+      "paint": {
+        "fill-color": "#E2E8F0",
+        "fill-outline-color": "#CBD5E1",
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.35, 15, 0.9]
+      }
+    },
+    {
+      "id": "road-casing",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"], true, false],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": "#CBD5E1",
+        "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 6, 1.2, 12, 4, 16, 12]
+      }
+    },
+    {
+      "id": "roads",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"], true, false],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": {
+        "line-color": [
+          "match",
+          ["get", "class"],
+          "motorway", "#F97316",
+          "trunk", "#FB923C",
+          "primary", "#F59E0B",
+          "secondary", "#FBBF24",
+          "tertiary", "#FDE68A",
+          "#FFFFFF"
+        ],
+        "line-width": [
+          "interpolate",
+          ["exponential", 1.5],
+          ["zoom"],
+          6, 0.5,
+          10, 1.2,
+          13, 2.4,
+          16, 6,
+          18, 12
+        ]
+      }
+    },
+    {
+      "id": "railway",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["==", ["get", "class"], "rail"],
+      "paint": {
+        "line-color": "#94A3B8",
+        "line-width": 1.2,
+        "line-dasharray": [3, 2]
+      }
+    },
+    {
+      "id": "boundary-country",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "boundary",
+      "filter": ["<=", ["get", "admin_level"], 2],
+      "paint": {
+        "line-color": "#15803D",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.2, 10, 2.2],
+        "line-dasharray": [4, 2],
+        "line-opacity": 0.85
+      }
+    },
+    {
+      "id": "boundary-admin",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "boundary",
+      "filter": ["all", [">", ["get", "admin_level"], 2], ["<=", ["get", "admin_level"], 6]],
+      "paint": {
+        "line-color": "#64748B",
+        "line-width": 0.8,
+        "line-dasharray": [2, 3],
+        "line-opacity": 0.55
+      }
+    },
+    {
+      "id": "road-labels",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "transportation_name",
+      "minzoom": 13,
+      "layout": {
+        "symbol-placement": "line",
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 11,
+        "text-max-angle": 30
+      },
+      "paint": {
+        "text-color": "#334155",
+        "text-halo-color": "#FFFFFF",
+        "text-halo-width": 1.2
+      }
+    },
+    {
+      "id": "places",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "place",
+      "filter": ["match", ["get", "class"], ["country", "state", "city", "town", "village", "suburb"], true, false],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          4, ["match", ["get", "class"], "country", 15, "state", 12, 10],
+          8, ["match", ["get", "class"], "country", 18, "state", 15, "city", 14, 12],
+          13, 14
+        ],
+        "text-max-width": 8
+      },
+      "paint": {
+        "text-color": ["match", ["get", "class"], "country", "#14532D", "state", "#1E293B", "#334155"],
+        "text-halo-color": "#FFFFFF",
+        "text-halo-width": 1.6
+      }
+    },
+    {
+      "id": "poi-landmarks",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "poi",
+      "minzoom": 15,
+      "filter": ["match", ["get", "class"], ["place_of_worship", "hospital", "school", "college", "university", "bank", "shop", "restaurant", "marketplace", "bus", "railway"], true, false],
+      "layout": {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 10,
+        "text-max-width": 7,
+        "text-offset": [0, 0.8],
+        "text-anchor": "top"
+      },
+      "paint": {
+        "text-color": "#166534",
+        "text-halo-color": "#FFFFFF",
+        "text-halo-width": 1.3
+      }
+    }
+  ]
+}

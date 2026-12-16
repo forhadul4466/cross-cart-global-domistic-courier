@@ -151,12 +151,65 @@ export const config = {
    */
   maps: {
     tileUrl: process.env.MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    tileAttribution: process.env.MAP_TILE_ATTRIBUTION || '&copy; OpenStreetMap contributors',
-    osrmUrl: process.env.OSRM_URL || 'https://router.project-osrm.org',
-    nominatimUrl: process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org',
+    /**
+     * MapLibre style JSON for the self-hosted TileServer GL (Map VPS).
+     * Empty string means "not configured"; clients gracefully fall back to
+     * the backend /maps/config response or a coordinate list.
+     */
+    styleUrl: process.env.MAP_STYLE_URL || '',
+    styleDarkUrl: process.env.MAP_STYLE_DARK_URL || '',
+    tileAttribution:
+      process.env.MAP_TILE_ATTRIBUTION || '&copy; OpenStreetMap contributors',
+    /** New names take precedence; legacy OSRM_URL / NOMINATIM_URL still work. */
+    osrmUrl:
+      process.env.MAP_OSRM_URL || process.env.OSRM_URL || 'https://router.project-osrm.org',
+    nominatimUrl:
+      process.env.MAP_NOMINATIM_URL ||
+      process.env.NOMINATIM_URL ||
+      'https://nominatim.openstreetmap.org',
     nominatimEmail: optional('NOMINATIM_EMAIL'),
     userAgent: process.env.MAP_USER_AGENT || 'CrossCartBD/1.0 (courier platform)',
     geocodeCacheTtlSeconds: parseInt(process.env.GEOCODE_CACHE_TTL || '86400', 10),
+    requestTimeoutMs: parseInt(process.env.MAP_REQUEST_TIMEOUT || '8000', 10),
+    countryCode: (process.env.MAP_COUNTRY_CODE || 'bd').toLowerCase(),
+    /** Optional shared secret validated by the Map VPS Nginx proxy. */
+    serviceKey: optional('MAP_SERVICE_KEY'),
+  },
+
+  /**
+   * Rider live GPS tracking. Intervals/thresholds are shared with the mobile
+   * app through GET /api/v1/maps/config so battery/accuracy policy stays
+   * centrally configurable.
+   */
+  tracking: {
+    updateIntervalMs: parseInt(
+      process.env.RIDER_LOCATION_UPDATE_INTERVAL ||
+        process.env.GPS_ACTIVE_INTERVAL_MS ||
+        '15000',
+      10,
+    ),
+    distanceThresholdM: parseInt(
+      process.env.RIDER_LOCATION_DISTANCE_THRESHOLD || '10',
+      10,
+    ),
+    retentionDays: Math.max(
+      1,
+      parseInt(process.env.RIDER_LOCATION_RETENTION_DAYS || '30', 10),
+    ),
+    archiveEnabled:
+      (process.env.RIDER_LOCATION_ARCHIVE_ENABLED || 'true').toLowerCase() !== 'false',
+    staleAfterSeconds: Math.max(
+      15,
+      parseInt(process.env.RIDER_LOCATION_STALE_AFTER_SECONDS || '120', 10),
+    ),
+    minWriteIntervalMs: Math.max(
+      0,
+      parseInt(process.env.RIDER_LOCATION_MIN_WRITE_INTERVAL_MS || '1000', 10),
+    ),
+    maxAccuracyMeters: Math.max(
+      5,
+      parseInt(process.env.RIDER_LOCATION_MAX_ACCURACY_METERS || '150', 10),
+    ),
   },
 
   /**

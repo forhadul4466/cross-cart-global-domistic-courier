@@ -7,23 +7,46 @@ const controller = new MapsController();
 const adminOnly = authorize(UserRole.SUPER_ADMIN, UserRole.ADMIN);
 
 export async function mapsRoutes(app: FastifyInstance): Promise<void> {
-  // Public routes (no auth)
-  app.get('/geocode', controller.geocode.bind(controller));
-  app.get('/reverse', controller.reverseGeocode.bind(controller));
-  app.get('/resolve', controller.resolveAddress.bind(controller));
+  // Public routes (no auth): address search/geocode/reverse/resolve, public
+  // style config and nearby service points. Upstream keys stay on the server.
+  app.get('/search', {
+    config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+  }, controller.search.bind(controller));
+  app.get('/geocode', {
+    config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+  }, controller.geocode.bind(controller));
+  app.get('/reverse', {
+    config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+  }, controller.reverseGeocode.bind(controller));
+  app.get('/resolve', {
+    config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+  }, controller.resolveAddress.bind(controller));
   app.get('/config', controller.getMapConfig.bind(controller));
   app.get('/service-points/nearby', controller.nearbyServicePoints.bind(controller));
 
-  // Authenticated routes
-  app.addHook('preHandler', authenticate);
+  // Authenticated routes in an encapsulated child context so the auth hook
+  // never applies to the public routes above.
+  await app.register(async (authed) => {
+    authed.addHook('preHandler', authenticate);
 
-  app.post('/route', controller.getRoute.bind(controller));
-  app.post('/eta', controller.getEta.bind(controller));
-  app.post('/optimize', controller.optimizeRoute.bind(controller));
+    authed.get('/route', {
+      config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+    }, controller.getRouteQuery.bind(controller));
+    authed.post('/route', {
+      config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+    }, controller.getRoute.bind(controller));
+    authed.post('/eta', {
+      config: { rateLimit: { max: 120, timeWindow: 60_000 } },
+    }, controller.getEta.bind(controller));
+    authed.post('/optimize', {
+      config: { rateLimit: { max: 60, timeWindow: 60_000 } },
+    }, controller.optimizeRoute.bind(controller));
+    authed.get('/shipment/:parcelId/route', {
+      config: { rateLimit: { max: 60, timeWindow: 60_000 } },
+    }, controller.getParcelRoute.bind(controller));
 
-  // Admin-only: rider location update
-  app.post('/rider/:riderId/location', { preHandler: [adminOnly] }, async (req, reply) => {
-    // Handled via WebSocket/Socket.IO instead
-    reply.code(200).send({ message: 'Use WebSocket for real-time location updates' });
+    // Legacy REST location write endpoint: retired in favour of authenticated
+    // rider tracking endpoints and room-scoped socket events.
+    authed.post('/rider/:riderId/location', { preHandler: [adminOnly] }, controller.legacyRiderLocation.bind(controller));
   });
 }

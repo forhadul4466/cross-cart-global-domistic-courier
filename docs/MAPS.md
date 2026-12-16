@@ -1,186 +1,93 @@
 # Maps & GPS Integration
 
-## Overview
+Cross Cart Local uses a **self-hosted OpenStreetMap stack** on a dedicated Map VPS (TileServer GL + OSRM + Nominatim behind Nginx/TLS). No Google Maps and no public OSM tile/router/geocoder dependency in production.
 
-Cross Cart uses OpenStreetMap, Leaflet, OSRM, and Nominatim for all map-related functionality. No Google Maps dependency.
+- Stack, Map VPS deployment and environment variables: [`docs/MAP_STACK.md`](./MAP_STACK.md)
+- Live rider tracking (sessions, history, sockets, retention): [`docs/RIDER_TRACKING.md`](./RIDER_TRACKING.md)
+- Map VPS Docker runbook: [`docker/map-vps/README.md`](../docker/map-vps/README.md)
 
 ## Components
 
-### 1. Base Maps (Leaflet + OpenStreetMap)
+### 1. Map rendering
 
-Frontend uses Leaflet.js for interactive maps with OpenStreetMap tile layers.
+- **Native mobile apps:** `@maplibre/maplibre-react-native` inside `LiveMap` (`packages/mobile-core/src/components/LiveMap.native.tsx`), style from `EXPO_PUBLIC_MAP_STYLE_URL` / `EXPO_PUBLIC_MAP_STYLE_DARK_URL` (runtime fallback: `GET /api/v1/maps/config`). Markers, user location, road route geometry, tap-to-select, attribution and a clear unavailable state when no style is configured.
+- **Web builds:** `LiveMap.web.tsx` renders a self-contained Leaflet iframe using the configured self-hosted tile URL (`EXPO_PUBLIC_MAP_TILE_URL`, fallback `/maps/config`) and backend route geometry. Never embeds public OSM tiles by default.
+- **Legacy dashboards:** `GET /api/v1/maps/config` still returns `tileUrl`, `attribution`, `osrmUrl`, `nominatimUrl` for older clients, plus `styleUrl`, `styleDarkUrl`, `endpoints` and `tracking` policy. Secrets are never included.
 
-```javascript
-import L from 'leaflet';
+### 2. Geocoding / Bangladesh address autocomplete (Nominatim proxy)
 
-const map = L.map('map').setView([23.8103, 90.4125], 13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© OpenStreetMap contributors',
-  maxZoom: 19,
-}).addTo(map);
+Self-hosted Nominatim is called only by the backend. Clients call:
+
+```http
+GET /api/v1/maps/search?q=Banani%20Dhaka&limit=5
+GET /api/v1/maps/geocode?q=Banani%20Dhaka          (legacy, also accepts query=)
+GET /api/v1/maps/reverse?lat=23.7935&lng=90.4043
+GET /api/v1/maps/resolve?lat=23.7935&lng=90.4043
 ```
 
-### 2. Geocoding (Nominatim)
+- `search` accepts `q` (or `query`), `limit` (1–20), optional `lat`/`lng` bias, `viewbox`, `bounded`. Upstream requests set `format=jsonv2`, `addressdetails=1`, `countrycodes=<MAP_COUNTRY_CODE>` (default `bd`), `accept-language=en,bn`.
+- Search results include flat `lat`/`lng`/`latitude`/`longitude`, `displayName`, `formattedAddress`, `division`, `district`, `upazila`, `postalCode`, `country`, `road`, `addressComponents`, `placeId`, `osmType`, `osmId`.
+- `reverse` returns the same hierarchy plus `address`/`formattedAddress`. `resolve` additionally maps division/zone and postal code from local address collections.
+- Results are cached in Redis (`GEOCODE_CACHE_TTL`, default 24h) when available; top results are persisted in `address_locations`.
+- All responses are rate-limited (120 requests/min/IP) and validated; invalid input returns `422 VALIDATION_ERROR`.
+- Errors: upstream HTTP error → `502 MAP_UPSTREAM_ERROR`; timeout (`MAP_REQUEST_TIMEOUT`, default 8000 ms) → `504 MAP_TIMEOUT`; network failure → `503 MAP_SERVICE_UNAVAILABLE`; invalid JSON → `502 MAP_INVALID_RESPONSE`.
 
-Convert addresses to coordinates for delivery zones, service point locations, and rider assignments.
+### 3. Road routing / ETA / optimization (OSRM proxy)
 
-**API:**
+All route endpoints require a valid JWT (mobile/web users) and call self-hosted OSRM:
+
+```http
+POST /api/v1/maps/route
+{ "waypoints": [{ "latitude": 23.8103, "longitude": 90.4125 }, { "latitude": 23.7806, "longitude": 90.4074 }],
+  "overview": "full", "alternatives": true, "steps": true }
+
+GET /api/v1/maps/route?origin=23.8103,90.4125&destination=23.7806,90.4074&alternatives=true
+POST /api/v1/maps/eta { "origin": {...}, "destination": {...} }
+POST /api/v1/maps/optimize { "riderLatitude": 23.81, "riderLongitude": 90.41, "stops": [{ "id": "p1", "latitude": ..., "longitude": ... }] }
+GET /api/v1/maps/shipment/:parcelId/route
 ```
-GET /api/v1/maps/geocode?query=Dhaka+Bangladesh
-```
 
-**Implementation:**
-```typescript
-async function geocode(query: string): Promise<GeoResult[]> {
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`
-  );
-  return response.json();
+Route response (primary route at top level plus `alternatives`):
+
+```json
+{
+  "code": "Ok",
+  "distance": 8400,
+  "duration": 960,
+  "geometry": { "type": "LineString", "coordinates": [[90.4125, 23.8103], [90.42, 23.82]] },
+  "legs": [{ "distance": 8400, "duration": 960, "steps": [{ "instruction": "Turn right onto Mirpur Road", "distance": 300, "duration": 40, "name": "..." }] }],
+  "alternatives": [{ "distance": 9100, "duration": 1020, "geometry": { "...": "..." }, "legs": [] }]
 }
 ```
 
-**Reverse Geocoding:**
-```typescript
-async function reverseGeocode(lat: number, lng: number): Promise<AddressInfo> {
-  const response = await fetch(
-    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
-  );
-  const data = await response.json();
-  return {
-    address: data.display_name,
-    division: data.address?.state,
-    district: data.address?.county,
-    upazila: data.address?.suburb,
-  };
-}
+- **No straight-line fallback:** if OSRM returns no route the API fails with `422 ROUTE_NOT_FOUND`; upstream errors map to `502`/`503`/`504`. Haversine is only used for the nearby service-point radius filter.
+- `overview` is `full` | `simplified` | `false`; geometry is always GeoJSON (`geometries=geojson`).
+- `/eta` returns road `distance`, `duration`, `distanceText`, `durationText`, `arrivalTime`.
+- `/optimize` uses the OSRM `/table` distance matrix (nearest-neighbour ordering from the rider) then fetches the road route for the optimized order. Response: `{ waypoints, route, stopOrder, totalDistance, totalDuration }`.
+- `/shipment/:parcelId/route` uses the existing parcel read policy (customer owns parcel, assigned rider, owning merchant, authorized staff). It returns `{ parcelId, trackingNumber, status, pickup, dropoff, rider, riderLocationUpdatedAt, route, primaryRoute, riderToPickup, riderToDelivery, routingProvider: "OSRM", attribution }`. Pickup/delivery/ rider legs are `null` when the corresponding coordinates are unavailable; failures for rider legs are tolerated so the main route still returns.
+- `POST /api/v1/maps/rider/:riderId/location` is **retired** and returns `410 ENDPOINT_RETIRED`; use the rider tracking endpoints or socket events.
+
+### 4. Service points on map
+
+```http
+GET /api/v1/maps/service-points/nearby?lat=23.8103&lng=90.4125&radiusKm=10
 ```
 
-### 3. Routing (OSRM)
+Returns active `ServicePoint` rows sorted by straight-line distance with `distanceKm` for display only.
 
-Calculate optimal delivery routes between pickup and delivery locations.
+### 5. Live GPS tracking
 
-**API:**
-```
-GET /api/v1/maps/route?origin=23.8103,90.4125&destination=23.7808,90.4167&overview=full
-```
+Riders publish GPS through `/api/v1/rider/tracking/*` or Socket.IO (`rider:tracking:*`); customers receive room-scoped `shipment:rider:location` events; admins/ops use `/api/v1/admin/tracking/active-riders` and socket tracking rooms. See [`docs/RIDER_TRACKING.md`](./RIDER_TRACKING.md) for lifecycle, authorization matrix, socket events, offline buffering/idempotency, retention/archive and stale detection.
 
-**Implementation:**
-```typescript
-async function getRoute(origin: string, destination: string): Promise<RouteInfo> {
-  const response = await fetch(
-    `https://router.project-osrm.org/route/v1/driving/${origin};${destination}?overview=full`
-  );
-  const data = await response.json();
-  return {
-    distance: data.routes[0].distance, // meters
-    duration: data.routes[0].duration, // seconds
-    geometry: data.routes[0].geometry, // GeoJSON
-  };
-}
-```
+## Zone-based coverage
 
-### 4. Live GPS Tracking
-
-Riders share their location via WebSocket during active deliveries.
-
-**WebSocket Event:**
-```javascript
-// Rider sends location
-socket.emit('rider:location', { riderId, latitude, longitude });
-
-// Server broadcasts to subscribed clients
-io.to(`parcel:${awb}`).emit('parcel:location-update', { awb, lat, lng });
-```
-
-**Frontend Integration:**
-```javascript
-socket.on('parcel:location-update', (data) => {
-  if (marker) marker.setLatLng([data.lat, data.lng]);
-  else {
-    marker = L.marker([data.lat, data.lng]).addTo(map);
-    marker.bindPopup('Current delivery location');
-  }
-  map.panTo([data.lat, data.lng]);
-});
-```
-
-### 5. Service Points on Map
-
-All hubs, lockers, and service centers displayed on the map.
-
-```typescript
-const servicePoints = await fetch('/api/v1/address/service-points/nearby?lat=23.8103&lng=90.4125&radiusKm=10');
-const points = await servicePoints.json();
-
-points.data.forEach(sp => {
-  const icon = L.icon({
-    iconUrl: getServicePointIcon(sp.type),
-    iconSize: [25, 41],
-    iconAnchor: [12, 41],
-  });
-  const marker = L.marker([sp.lat, sp.lng], { icon }).addTo(map);
-  marker.bindPopup(`<b>${sp.name}</b><br>${sp.type}<br>${sp.status}`);
-});
-```
-
-## Zone-Based Coverage
-
-Bangladesh is divided into pricing zones:
-
-| Zone | Type | Base Rate | Per kg |
-|------|------|-----------|--------|
-| Dhaka Inside | Urban | ৳60 | ৳20 |
-| Dhaka Suburban | Suburban | ৳80 | ৳25 |
-| Chattogram Metro | Urban | ৳80 | ৳25 |
-| Regional | Regional | ৳100 | ৳30 |
-| Nationwide | Rural | ৳120 | ৳35 |
-
-Zones are determined by:
-1. Postal code lookup
-2. District lookup
-3. Division lookup
-4. Default: Nationwide
-
-## Map Tiles
-
-OpenStreetMap tile servers:
-```
-https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
-https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png
-https://{s}.tile.openstreetmap.de/hot/{z}/{x}/{y}.png
-```
-
-For offline/embedded use, tiles can be cached locally.
-
-## Performance Considerations
-
-- **Geocoding caching**: Redis cache for geocoding results (1 hour TTL)
-- **Route caching**: Cache OSRM results for common routes
-- **Marker clustering**: Use Leaflet.markercluster for many service points
-- **Lazy loading**: Load map tiles only when visible in viewport
-- **Debounced location updates**: Throttle GPS updates to 5-second intervals
-
-## Offline Maps (PWA)
-
-The rider PWA supports offline map tiles:
-- Service worker caches tile images
-- Last-known route displayed when offline
-- GPS coordinates stored locally in IndexedDB
-- Background sync when connection restored
-
-## Error Handling
-
-- Map tile loading failures show placeholder
-- Geocoding failures fall back to manual coordinates
-- OSRM unavailability shows estimated distance/time
-- GPS permission denied shows manual location entry
+Bangladesh pricing zones are determined from the local address hierarchy (postal code → district → division, default Nationwide). This is unchanged by the map stack; rates live in pricing configuration, not in this document.
 
 ## Configuration
 
-```env
-MAP_PROVIDER=osm
-NOMINATIM_URL=https://nominatim.openstreetmap.org
-OSRM_URL=http://router.project-osrm.org
-MAP_CACHE_TTL=3600
-MAP_MAX_RESULTS=5
-```
+See `docs/MAP_STACK.md` and `.env.example` for all `MAP_*`, `RIDER_LOCATION_*` and `SOCKET_REDIS_ADAPTER` variables. Mobile apps read `EXPO_PUBLIC_MAP_STYLE_URL`, `EXPO_PUBLIC_MAP_STYLE_DARK_URL`, `EXPO_PUBLIC_MAP_TILE_URL`, `EXPO_PUBLIC_MAP_API_URL`, `EXPO_PUBLIC_MAP_ATTRIBUTION`, `EXPO_PUBLIC_RIDER_LOCATION_INTERVAL`, `EXPO_PUBLIC_RIDER_LOCATION_DISTANCE`, `EXPO_PUBLIC_LOCATION_STALE_SECONDS`, `EXPO_PUBLIC_LOCATION_MAX_ACCURACY`.
+
+## Testing & current verification status
+
+- Automated tests mock Nominatim/OSRM fetch responses: `tests/unit/maps/routing.service.test.ts`, `tests/integration/maps-api.test.ts`, `tests/unit/tracking/tracking-access.test.ts`, `tests/integration/rider-tracking.test.ts`, `tests/integration/socket-tracking.test.ts`.
+- The live Map VPS (`https://maps.crosscart.com.bd`) is not provisioned from this workspace; deploy `docker/map-vps/` first and run `./scripts/healthcheck.sh` before switching mobile production env values.

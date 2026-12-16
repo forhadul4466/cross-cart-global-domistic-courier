@@ -66,6 +66,7 @@ import { settlementRoutes } from '@modules/settlement/routes/index.js';
 import { exceptionRoutes } from '@modules/exceptions/routes/index.js';
 import { pickupShopRoutes } from '@modules/pickup-shop/routes/index.js';
 import { mapsRoutes } from '@modules/maps/routes/index.js';
+import { riderTrackingRoutes, adminTrackingRoutes, riderTrackingService } from '@modules/tracking/index.js';
 import { walletRoutes } from '@modules/wallet/routes/index.js';
 import { audiencePricingRoutes } from '@modules/pricing/routes/audience.routes.js';
 import { publicPricingRoutes } from '@modules/pricing/routes/public.routes.js';
@@ -469,6 +470,8 @@ export async function buildApp() {
   await app.register(exceptionRoutes, { prefix: '/api/v1/exceptions' });
   await app.register(pickupShopRoutes, { prefix: '/api/v1/pickup-shops' });
   await app.register(mapsRoutes, { prefix: '/api/v1/maps' });
+  await app.register(riderTrackingRoutes, { prefix: '/api/v1/rider/tracking' });
+  await app.register(adminTrackingRoutes, { prefix: '/api/v1/admin/tracking' });
   await app.register(walletRoutes, { prefix: '/api/v1/customer/wallet' });
   await app.register(audiencePricingRoutes, { prefix: '/api/v1/pricing' });
   // Public price checker (no auth) — must stay outside the authenticated
@@ -511,6 +514,7 @@ export async function buildApp() {
 
 let activeApp: Awaited<ReturnType<typeof buildApp>> | null = null;
 let shuttingDown = false;
+let trackingRetentionTimer: NodeJS.Timeout | null = null;
 
 async function start() {
   try {
@@ -541,6 +545,19 @@ async function start() {
     await app.listen({ port: config.port, host: config.host });
     scheduler.start();
 
+    // Rider location retention/archival sweep (TTL index remains the fallback).
+    trackingRetentionTimer = setInterval(() => {
+      void riderTrackingService
+        .archiveAndCleanupExpiredLocations()
+        .then((result) => {
+          if (result.archived > 0 || result.deleted > 0) {
+            logger.info(result, 'Rider location retention cleanup completed');
+          }
+        })
+        .catch((error: any) => logger.warn({ err: error?.message }, 'Rider location retention cleanup failed'));
+    }, 60 * 60 * 1000);
+    trackingRetentionTimer.unref?.();
+
     logger.info({ port: config.port, env: config.nodeEnv }, 'Server started');
   } catch (error: any) {
     logger.error({ err: error, message: error?.message }, 'Failed to start server');
@@ -569,6 +586,10 @@ async function shutdown(signal: string): Promise<void> {
     if (activeApp) {
       await activeApp.close();
       activeApp = null;
+    }
+    if (trackingRetentionTimer) {
+      clearInterval(trackingRetentionTimer);
+      trackingRetentionTimer = null;
     }
     await closeSocket();
     await stopWorkers();

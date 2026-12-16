@@ -4,11 +4,46 @@ import { jwtVerify } from 'jose';
 import { config } from '@config/index.js';
 import { eventBus, DomainEvent } from '@infra/event-bus/event-bus.js';
 import { logger } from '@infra/logger/logger.js';
-import { Parcel, TrackingEvent, DeliveryAssignment } from '@dbmodels/models/index.js';
+import { Parcel, TrackingEvent, DeliveryAssignment, User } from '@dbmodels/models/index.js';
 import { Rider } from '@dbmodels/models/index.js';
 import { ParcelStatus, UserRole, AuthUser } from '@core/types/index.js';
 import { corsOriginPolicy } from '@core/utils/cors.js';
 import { DeliveryService } from '@modules/delivery/services/delivery.service.js';
+import { riderTrackingService } from '@modules/tracking/services/rider-tracking.service.js';
+import {
+  canAccessParcelTracking,
+  resolveTrackingScope,
+} from '@modules/tracking/services/tracking-access.js';
+import {
+  locationPayloadSchema,
+  startTrackingSchema,
+  stopTrackingSchema,
+  trackingActionSchema,
+} from '@modules/tracking/validators/tracking.validator.js';
+import { setSocketServer, SOCKET_ROOMS } from './registry.js';
+import { attachSocketRedisAdapter, detachSocketRedisAdapter } from './redis-adapter.js';
+
+function socketActor(user: any): AuthUser {
+  return {
+    id: String(user?.sub ?? user?.id ?? ''),
+    role: (user?.role as UserRole) || UserRole.CUSTOMER,
+    merchantId: user?.merchantId,
+    hubId: user?.hubId,
+    permissions: Array.isArray(user?.permissions) ? user.permissions : [],
+  };
+}
+
+async function resolveParcelForTracking(input: unknown): Promise<any | null> {
+  const raw = String((input as any)?.shipmentId ?? input ?? '').trim();
+  if (!raw) return null;
+  const key = raw.replace(/\*/g, '');
+  let parcel: any = null;
+  // UUIDs are ObjectId-like strings in this codebase (string _id fields).
+  parcel = await Parcel.findOne({ trackingNumber: key }).lean().catch(() => null);
+  if (!parcel) parcel = await Parcel.findOne({ trackingNumber: key.toUpperCase() }).lean().catch(() => null);
+  if (!parcel) parcel = await Parcel.findById(key).lean().catch(() => null);
+  return parcel;
+}
 
 // ============================================
 // Room Constants
@@ -51,6 +86,9 @@ export function initSocket(app: FastifyInstance): Server {
     pingTimeout: 60000,
     pingInterval: 25000,
   });
+  setSocketServer(io);
+  // Optional horizontal scaling adapter (SOCKET_REDIS_ADAPTER=true).
+  void attachSocketRedisAdapter(io);
 
   // ============================================
   // Authentication Middleware
@@ -88,8 +126,9 @@ export function initSocket(app: FastifyInstance): Server {
   // Connection Handler
   // ============================================
 
-  io.on('connection', (socket) => {
+  io.on('connection', async (socket) => {
     const user: any = socket.data.user;
+    const actor = socketActor(user);
     logger.info({ socketId: socket.id, userId: user?.sub }, 'Client connected');
 
     // Join user-specific rooms
@@ -103,6 +142,24 @@ export function initSocket(app: FastifyInstance): Server {
       joinRoom(socket, `${ROOM_RIDER}${user.sub}`, user.sub);
     }
 
+    // Live-tracking rooms (strictly scoped; never a global broadcast room).
+    const trackingScope = resolveTrackingScope(actor);
+    if (trackingScope.all) {
+      joinRoom(socket, SOCKET_ROOMS.adminTrackingAll, 'admin-tracking');
+    } else if (trackingScope.allowed && trackingScope.hubId) {
+      joinRoom(socket, SOCKET_ROOMS.adminTrackingHub(trackingScope.hubId), 'hub-tracking');
+    } else if (actor.role === UserRole.RIDER) {
+      try {
+        const ownRider = await Rider.findOne({ userId: actor.id }).select('_id').lean();
+        if (ownRider) {
+          socket.data.ownRiderId = String((ownRider as any)._id);
+          joinRoom(socket, SOCKET_ROOMS.riderTracking(socket.data.ownRiderId), 'own-rider-tracking');
+        }
+      } catch (error: any) {
+        logger.warn({ err: error?.message, userId: actor.id }, 'Could not resolve rider tracking room');
+      }
+    }
+
     // Support room
     const role = user?.role || (Array.isArray(user?.roles) ? user.roles[0] : null);
     if (['SUPPORT_AGENT', 'SUPPORT_MANAGER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
@@ -113,12 +170,90 @@ export function initSocket(app: FastifyInstance): Server {
     // Parcel Tracking Events
     // ============================================
 
-    socket.on('track:parcel', (trackingNumber: string) => {
-      if (!trackingNumber) return;
-      const tracking = String(trackingNumber).trim().replace(/\*/g, '');
-      joinRoom(socket, `${ROOM_PARCEL}${tracking}`, tracking);
-      socket.emit('tracking:subscribed', { trackingNumber: tracking });
-      logger.info({ socketId: socket.id, tracking }, 'Subscribed to parcel tracking');
+    const resolveOwnRiderId = async (): Promise<string | null> => {
+      if (role !== 'RIDER') return null;
+      if (socket.data.ownRiderId !== undefined) return socket.data.ownRiderId;
+      try {
+        const own = await Rider.findOne({ userId: user?.sub }).select('_id').lean();
+        socket.data.ownRiderId = own ? String((own as any)._id) : null;
+      } catch {
+        socket.data.ownRiderId = null;
+      }
+      return socket.data.ownRiderId ?? null;
+    };
+
+    const authorizeParcelSubscription = async (parcel: any): Promise<boolean> => {
+      if (!parcel) return false;
+      const ownRiderId = role === 'RIDER' ? await resolveOwnRiderId() : null;
+      let userPhone: string | null = null;
+      if (actor.role === UserRole.CUSTOMER) {
+        const account = await User.findById(actor.id).select('phone').lean().catch(() => null);
+        userPhone = (account as any)?.phone ?? null;
+      }
+      const parcelForCheck = { ...parcel };
+      if (actor.role === UserRole.RIDER && ownRiderId) {
+        const assigned = await DeliveryAssignment.exists({
+          parcelId: parcel._id,
+          riderId: ownRiderId,
+        }).catch(() => null);
+        if (assigned) parcelForCheck.deliveryAssignedTo = ownRiderId;
+      }
+      return canAccessParcelTracking(actor, parcelForCheck, { ownRiderId, userPhone });
+    };
+
+    socket.on('track:parcel', async (trackingNumber: string) => {
+      try {
+        if (!trackingNumber) return;
+        const tracking = String(trackingNumber).trim().replace(/\*/g, '');
+        if (!tracking) return;
+        const parcel = await resolveParcelForTracking(tracking);
+        if (!parcel) {
+          socket.emit('error', { message: 'Parcel not found', code: 'PARCEL_NOT_FOUND' });
+          return;
+        }
+        if (!(await authorizeParcelSubscription(parcel))) {
+          socket.emit('error', { message: 'Unauthorized parcel tracking subscription', code: 'FORBIDDEN' });
+          return;
+        }
+        const canonicalTracking = String(parcel.trackingNumber || tracking).trim();
+        joinRoom(socket, `${ROOM_PARCEL}${canonicalTracking}`, canonicalTracking);
+        if (parcel._id) joinRoom(socket, SOCKET_ROOMS.shipment(String(parcel._id)), String(parcel._id));
+        socket.emit('tracking:subscribed', {
+          trackingNumber: canonicalTracking,
+          shipmentId: String(parcel._id),
+        });
+        logger.info({ socketId: socket.id, tracking: canonicalTracking }, 'Subscribed to parcel tracking');
+      } catch (error: any) {
+        logger.error({ err: error?.message }, 'Parcel tracking subscription failed');
+        socket.emit('error', { message: 'Could not subscribe to parcel tracking' });
+      }
+    });
+
+    socket.on('track:shipment', async (data: string | { shipmentId?: string; trackingNumber?: string }) => {
+      try {
+        const input = typeof data === 'string' ? data : (data?.shipmentId ?? data?.trackingNumber ?? '');
+        const parcel = await resolveParcelForTracking(input);
+        if (!parcel) {
+          socket.emit('error', { message: 'Shipment not found', code: 'SHIPMENT_NOT_FOUND' });
+          return;
+        }
+        if (!(await authorizeParcelSubscription(parcel))) {
+          socket.emit('error', { message: 'Unauthorized shipment tracking subscription', code: 'FORBIDDEN' });
+          return;
+        }
+        const shipmentId = String(parcel._id);
+        joinRoom(socket, SOCKET_ROOMS.shipment(shipmentId), shipmentId);
+        if (parcel.trackingNumber) {
+          joinRoom(socket, `${ROOM_PARCEL}${String(parcel.trackingNumber).trim()}`, String(parcel.trackingNumber));
+        }
+        socket.emit('tracking:subscribed', {
+          shipmentId,
+          trackingNumber: parcel.trackingNumber ? String(parcel.trackingNumber) : null,
+        });
+      } catch (error: any) {
+        logger.error({ err: error?.message }, 'Shipment tracking subscription failed');
+        socket.emit('error', { message: 'Could not subscribe to shipment tracking' });
+      }
     });
 
     socket.on('track:merchant', (merchantId: string) => {
@@ -141,77 +276,143 @@ export function initSocket(app: FastifyInstance): Server {
     });
 
     // ============================================
-    // Rider Location Events
+    // Rider Tracking Events (HTTP + Socket.IO share one service)
     // ============================================
 
-    socket.on('rider:location', async (data: {
-      riderId: string;
-      latitude: number;
-      longitude: number;
-      accuracy?: number;
-      parcelId?: string;
-    }) => {
-      try {
-        const { riderId, latitude, longitude, parcelId } = data;
+    const socketAck = (ack: unknown, payload: unknown): void => {
+      if (typeof ack === 'function') (ack as (value: unknown) => void)(payload);
+    };
 
-        // A rider may only publish their own location; staff may publish any.
-        if (role === 'RIDER') {
-          if (!socket.data.ownRiderId) {
-            const own = await import('@dbmodels/models/index.js').then((m) =>
-              m.Rider.findOne({ userId: user?.sub }).select('_id').lean()
-            );
-            socket.data.ownRiderId = own ? String((own as any)._id) : null;
-          }
-          if (!socket.data.ownRiderId || String(riderId) !== socket.data.ownRiderId) {
-            socket.emit('error', { message: 'Unauthorized rider location update' });
-            return;
-          }
-        } else if (!OPERATIONS_ROLES.has(role)) {
+    const socketTrackingError = (error: any, ack?: unknown): void => {
+      const payload = {
+        success: false,
+        message: error?.message || 'Tracking request failed',
+        code: error?.code || 'TRACKING_ERROR',
+      };
+      socketAck(ack, payload);
+      socket.emit('error', payload);
+    };
+
+    socket.on('rider:tracking:start', async (data: unknown, ack?: unknown) => {
+      try {
+        if (actor.role !== UserRole.RIDER) throw new Error('Only riders can start tracking');
+        const parsed = startTrackingSchema.safeParse(data ?? {});
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Invalid tracking start payload');
+        const result = await riderTrackingService.startSession(actor.id, parsed.data);
+        socketAck(ack, { success: true, ...result });
+      } catch (error: any) {
+        socketTrackingError(error, ack);
+      }
+    });
+
+    socket.on('rider:tracking:break', async (data: unknown, ack?: unknown) => {
+      try {
+        if (actor.role !== UserRole.RIDER) throw new Error('Only riders can pause tracking');
+        const parsed = trackingActionSchema.safeParse(data ?? {});
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Invalid tracking action payload');
+        const result = await riderTrackingService.breakSession(actor.id, parsed.data.reason);
+        socketAck(ack, { success: true, ...result });
+      } catch (error: any) {
+        socketTrackingError(error, ack);
+      }
+    });
+
+    socket.on('rider:tracking:resume', async (data: unknown, ack?: unknown) => {
+      try {
+        if (actor.role !== UserRole.RIDER) throw new Error('Only riders can resume tracking');
+        const parsed = trackingActionSchema.safeParse(data ?? {});
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Invalid tracking action payload');
+        const result = await riderTrackingService.resumeSession(actor.id);
+        socketAck(ack, { success: true, ...result });
+      } catch (error: any) {
+        socketTrackingError(error, ack);
+      }
+    });
+
+    socket.on('rider:tracking:stop', async (data: unknown, ack?: unknown) => {
+      try {
+        if (actor.role !== UserRole.RIDER) throw new Error('Only riders can stop tracking');
+        const parsed = stopTrackingSchema.safeParse(data ?? {});
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Invalid tracking stop payload');
+        const result = await riderTrackingService.stopSession(actor.id, parsed.data);
+        socketAck(ack, { success: true, ...result });
+      } catch (error: any) {
+        socketTrackingError(error, ack);
+      }
+    });
+
+    socket.on('rider:tracking:location', async (data: unknown, ack?: unknown) => {
+      try {
+        if (actor.role !== UserRole.RIDER) throw new Error('Only riders can publish their own location');
+        const parsed = locationPayloadSchema.safeParse(data ?? {});
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Invalid location payload');
+        const result = await riderTrackingService.recordLocation(actor.id, parsed.data, 'SOCKET', {
+          requireActiveSession: true,
+        });
+        socketAck(ack, { success: true, ...result });
+      } catch (error: any) {
+        socketTrackingError(error, ack);
+      }
+    });
+
+    /**
+     * Legacy event — a rider may only publish their own location. Staff with
+     * dispatch permissions may still forward a location for a specific rider.
+     * If an active tracking session exists it writes full history + emits the
+     * new tracking events; otherwise it preserves the old latest-location flow.
+     */
+    socket.on('rider:location', async (data: any, ack?: unknown) => {
+      try {
+        if (role !== 'RIDER' && !OPERATIONS_ROLES.has(role)) {
           socket.emit('error', { message: 'Insufficient role for location updates' });
           return;
         }
-
-        // Validate rider exists
-        const rider = await import('@dbmodels/models/index.js').then((m) =>
-          m.Rider.findById(riderId).lean()
-        );
-
-        if (!rider) {
-          socket.emit('error', { message: 'Rider not found' });
+        let rider: any = null;
+        if (role === 'RIDER') {
+          rider = await Rider.findOne({ userId: user?.sub }).lean();
+          if (!rider) {
+            socket.emit('error', { message: 'Rider profile not found' });
+            return;
+          }
+          const ownRiderId = String(rider._id);
+          if (data?.riderId && String(data.riderId) !== ownRiderId) {
+            socket.emit('error', { message: 'Unauthorized rider location update' });
+            return;
+          }
+        } else {
+          if (!data?.riderId) {
+            socket.emit('error', { message: 'riderId is required' });
+            return;
+          }
+          rider = await Rider.findById(String(data.riderId)).lean();
+          if (!rider) {
+            socket.emit('error', { message: 'Rider not found' });
+            return;
+          }
+        }
+        const parsed = locationPayloadSchema.safeParse({
+          ...(data ?? {}),
+          latitude: Number(data?.latitude),
+          longitude: Number(data?.longitude),
+          shipmentId: data?.shipmentId ?? data?.parcelId,
+        });
+        if (!parsed.success) {
+          socket.emit('error', {
+            message: parsed.error.issues[0]?.message || 'Invalid location payload',
+            code: 'VALIDATION_ERROR',
+          });
           return;
         }
-
-        // Update rider location in database
-        await import('@dbmodels/models/index.js').then(async (m) => {
-          await m.Rider.findByIdAndUpdate(riderId, {
-            $set: {
-              currentLatitude: latitude,
-              currentLongitude: longitude,
-              lastLocationUpdate: new Date(),
-              ...(parcelId ? { currentParcelId: parcelId } : {}),
-            },
-          });
-        });
-
-        // Broadcast location to parcel room if parcelId provided
-        if (parcelId) {
-          io.to(`${ROOM_PARCEL}${parcelId}`).emit('rider:location', {
-            riderId,
-            latitude,
-            longitude,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        // Broadcast to rider room
-        socket.to(`${ROOM_RIDER}${riderId}`).emit('rider:location', {
-          riderId,
-          latitude,
-          longitude,
-          timestamp: new Date().toISOString(),
-        });
+        const result = await riderTrackingService.recordLocationForRider(
+          rider,
+          parsed.data,
+          'SOCKET',
+          { requireActiveSession: false },
+        );
+        socketAck(ack, { success: true, ...result });
       } catch (error: any) {
-        logger.error({ error }, 'Rider location update failed');
+        logger.error({ err: error?.message }, 'Rider location update failed');
+        socketTrackingError(error, ack);
       }
     });
 
@@ -558,6 +759,8 @@ export function initSocket(app: FastifyInstance): Server {
 export async function closeSocket(): Promise<void> {
   const io = ioServer;
   ioServer = null;
+  setSocketServer(null);
+  await detachSocketRedisAdapter();
   if (!io) return;
   await new Promise<void>((resolve) => {
     io.close(() => resolve());

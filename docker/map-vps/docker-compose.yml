@@ -1,0 +1,150 @@
+name: crosscart-map-vps
+
+# Dedicated self-hosted OpenStreetMap stack for Cross Cart Local.
+# Runs on a separate Map VPS; the Application VPS (Fastify API + Socket.IO +
+# MongoDB) talks to these services only through the Nginx HTTPS reverse proxy.
+#
+# Data layout (persistent bind mounts under ./data):
+#   data/sources/     bangladesh-latest.osm.pbf (+ checksum)
+#   data/osrm/        prepared OSRM MLD graph (*.osrm, *.osrm.*)
+#   data/nominatim/   PostgreSQL/PostGIS data owned by the Nominatim image
+#   data/tileserver/  bangladesh.mbtiles (OpenMapTiles vector schema)
+#   data/certbot/     Let's Encrypt certificates & webroot
+#   data/nginx-cache/ persistent tile cache
+#
+# See README.md in this folder for the full first-time and update workflow.
+
+services:
+  postgres-nominatim:
+    # PostgreSQL 16 + PostGIS. Kept as a dedicated database service for the
+    # Nominatim data volume so backups/restores and monitoring can target it
+    # independently. The mediagis Nominatim image below bundles its own
+    # PostgreSQL/PostGIS; this service documents the same persistent volume
+    # layout for deployments that run Nominatim with an external database.
+    image: postgis/postgis:16-3.4
+    profiles: ['external-db']
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nominatim
+      POSTGRES_USER: nominatim
+      POSTGRES_PASSWORD: ${NOMINATIM_PASSWORD:-change-me-nominatim-db}
+    volumes:
+      - ./data/nominatim-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nominatim -d nominatim']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [mapnet]
+
+  nominatim:
+    image: ${NOMINATIM_IMAGE:-mediagis/nominatim:4.4}
+    restart: unless-stopped
+    environment:
+      PBF_PATH: /data/sources/bangladesh-latest.osm.pbf
+      PBF_URL: ${NOMINATIM_PBF_URL:-https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf}
+      IMPORT_STYLE: full
+      IMPORT_WIKIPEDIA: 'false'
+      REPLICATION_URL: ${NOMINATIM_REPLICATION_URL:-https://download.geofabrik.de/asia/bangladesh-updates/}
+      REPLICATION_UPDATE_INTERVAL: 86400
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:-change-me-nominatim-db}
+      NOMINATIM_THREADS: ${NOMINATIM_THREADS:-2}
+      FREEZE_END: 'true'
+    volumes:
+      - ./data/nominatim:/var/lib/postgresql/14/main
+      - ./data/sources:/data/sources:ro
+      - ./data/nominatim-flatnode:/nominatim/flatnode
+    shm_size: '1gb'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "curl -fsS 'http://127.0.0.1:8080/status?format=json' >/dev/null || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 120s
+    networks: [mapnet]
+
+  osrm:
+    image: ${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:v6.0.0}
+    restart: unless-stopped
+    command: ['osrm-routed', '--algorithm', 'mld', '/data/bangladesh-latest.osrm']
+    volumes:
+      - ./data/osrm:/data:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000' || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [mapnet]
+
+  tileserver:
+    image: ${TILESERVER_IMAGE:-maptiler/tileserver-gl:latest}
+    restart: unless-stopped
+    command: ['--config', '/data/config.json']
+    volumes:
+      - ./data/tileserver:/data/tiles:ro
+      - ./tileserver/config.json:/data/config.json:ro
+      - ./tileserver/styles:/data/styles:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [mapnet]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      tileserver:
+        condition: service_healthy
+      osrm:
+        condition: service_healthy
+      nominatim:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./data/certbot/conf:/etc/letsencrypt:ro
+      - ./data/certbot/www:/var/www/certbot:ro
+      - ./data/nginx-cache:/var/cache/nginx
+    environment:
+      MAP_DOMAIN: ${MAP_DOMAIN:-maps.crosscart.com.bd}
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/healthz || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    networks: [mapnet]
+
+  # Optional helper for certificate issuance/renewal. Enable with:
+  #   docker compose --profile certbot run --rm certbot certonly ...
+  certbot:
+    image: certbot/certbot:latest
+    profiles: ['certbot']
+    volumes:
+      - ./data/certbot/conf:/etc/letsencrypt
+      - ./data/certbot/www:/var/www/certbot
+    networks: [mapnet]
+
+networks:
+  mapnet:
+    driver: bridge

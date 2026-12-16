@@ -1,0 +1,28 @@
+{
+  "options": {
+    "paths": {
+      "root": "/data",
+      "styles": "styles",
+      "mbtiles": "tiles"
+    },
+    "frontend": false,
+    "formatQuality": {
+      "jpeg": 80,
+      "webp": 90
+    },
+    "maxSize": 2048
+  },
+  "styles": {
+    "bangladesh": {
+      "style": "bangladesh/style.json"
+    },
+    "bangladesh-dark": {
+      "style": "bangladesh-dark/style.json"
+    }
+  },
+  "data": {
+    "bangladesh": {
+      "mbtiles": "bangladesh.mbtiles"
+    }
+  }
+}
